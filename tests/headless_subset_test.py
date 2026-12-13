@@ -6,15 +6,19 @@ headless public API does not pull any of those heavy deps into
 ``sys.modules``. The heavy deps load only on first access to the lazy names
 exposed via the module's ``__getattr__``.
 
-Runs in a subprocess because ``tests/conftest.py`` imports pyvista at
+The import probes run in subprocesses because ``tests/conftest.py`` imports pyvista at
 collection time, so any in-process check would observe it already loaded.
 """
 
 from __future__ import annotations
 
+import builtins
 import subprocess
 import sys
 import textwrap
+from importlib import import_module
+
+import pytest
 
 HEADLESS_PROBE = textwrap.dedent(
     """
@@ -50,6 +54,9 @@ HEADLESS_PROBE = textwrap.dedent(
     _ = mmgpy.SizingConstraint
     _ = mmgpy.configure_logging
     _ = mmgpy.enable_debug
+    metric = mmgpy.metrics.create_isotropic_metric(2.0, n_vertices=1, dim=2)
+    if metric.tolist() != [[0.25, 0.0, 0.25]]:
+        raise SystemExit("Incorrect isotropic metric")
 
     heavy_deps = ("pyvista", "vtk", "vtkmodules", "scipy", "rich", "matplotlib")
     leaked = sorted(
@@ -68,7 +75,6 @@ HEADLESS_PROBE = textwrap.dedent(
     _ = mmgpy.transfer_fields
     _ = mmgpy.interpolate_field
     _ = mmgpy.lagrangian
-    _ = mmgpy.metrics
     _ = mmgpy.repair
     _ = mmgpy.IssueSeverity
     _ = mmgpy.QualityStats
@@ -113,3 +119,75 @@ def test_headless_subset_does_not_import_heavy_deps() -> None:
         f"--- stderr ---\n{result.stderr}"
     )
     assert result.stdout.strip().endswith("OK"), result.stdout
+
+
+def test_missing_scipy_before_remeshing() -> None:
+    """Advanced operations explain the extra before changing the mesh."""
+    probe = textwrap.dedent(
+        """
+        import sys
+        import numpy as np
+        import pytest
+
+        sys.modules["scipy"] = None
+        import mmgpy
+        from mmgpy._mesh import Mesh
+
+        vertices = np.array([[0., 0.], [1., 0.], [1., 1.], [0., 1.]])
+        triangles = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.int32)
+        field = np.arange(4, dtype=np.float64)
+        mesh = Mesh(vertices, triangles)
+        mesh["temperature"] = field
+        for name in ("move_mesh", "transfer_fields", "ValidationReport",
+                     "repair", "reorder_cuthill_mckee"):
+            with pytest.raises(ModuleNotFoundError) as caught:
+                getattr(mmgpy, name)
+            assert caught.value.name == "scipy"
+            assert "mmgpy[scipy]" in str(caught.value)
+        with pytest.raises(ModuleNotFoundError) as caught:
+            mmgpy.metrics.compute_hessian(vertices, triangles, field)
+        assert "mmgpy[scipy]" in str(caught.value)
+        for options in ({"transfer_fields": True}, {"renum": 1}):
+            with pytest.raises(ModuleNotFoundError) as caught:
+                mesh.remesh(hmax=0.1, **options)
+            assert "mmgpy[scipy]" in str(caught.value)
+            np.testing.assert_array_equal(mesh.get_vertices(), vertices)
+            np.testing.assert_array_equal(mesh["temperature"], field)
+        """
+    )
+    subprocess.run([sys.executable, "-c", probe], check=True)
+
+
+@pytest.mark.parametrize(
+    ("module", "dependency", "extra"),
+    [
+        ("mmgpy._scipy", "scipy", "mmgpy[scipy]"),
+        ("mmgpy._reorder", "pyvista", "mmgpy[pyvista,scipy]"),
+    ],
+)
+@pytest.mark.parametrize("transitive", [False, True])
+def test_optional_import_diagnostics(
+    monkeypatch, module, dependency, extra, transitive
+):
+    """Only recommend an extra when the optional dependency itself is missing."""
+    original_import = builtins.__import__
+    missing = "missing_backend" if transitive else dependency
+    error = ModuleNotFoundError(f"No module named {missing!r}", name=missing)
+
+    def simulate_missing(name, *args, **kwargs):
+        if name == dependency:
+            raise error
+        return original_import(name, *args, **kwargs)
+
+    # Collection may already have imported these modules. Exercise a fresh import
+    # without changing the objects used by the rest of the test suite.
+    monkeypatch.delitem(sys.modules, module, raising=False)
+    monkeypatch.setattr(builtins, "__import__", simulate_missing)
+    with pytest.raises(ModuleNotFoundError) as caught:
+        import_module(module)
+    if transitive:
+        assert caught.value is error
+    else:
+        assert caught.value.name == dependency
+        assert extra in str(caught.value)
+        assert caught.value.__cause__ is error

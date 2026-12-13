@@ -11,7 +11,8 @@ from enum import Enum
 from typing import TYPE_CHECKING
 
 import numpy as np
-from scipy.spatial import cKDTree
+
+from mmgpy._scipy import cKDTree
 
 if TYPE_CHECKING:
     from numpy.typing import NDArray

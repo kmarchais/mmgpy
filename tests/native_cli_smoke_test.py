@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -55,5 +56,21 @@ def test_installed_native_commands() -> None:
             assert actual.stderr == expected.stderr
 
 
+def _check_minimal_install() -> None:
+    """Exercise the default wheel in cibuildwheel's clean test environment."""
+    assert importlib.util.find_spec("scipy") is None
+    metric = mmgpy.metrics.create_isotropic_metric(2.0, n_vertices=1, dim=2)
+    assert metric.tolist() == [[0.25, 0.0, 0.25]]
+    try:
+        _ = mmgpy.move_mesh
+    except ModuleNotFoundError as exc:
+        if exc.name != "scipy" or "mmgpy[scipy]" not in str(exc):
+            raise
+    else:
+        msg = "Mesh motion should request the SciPy extra"
+        raise AssertionError(msg)
+
+
 if __name__ == "__main__":
+    _check_minimal_install()
     test_installed_native_commands()

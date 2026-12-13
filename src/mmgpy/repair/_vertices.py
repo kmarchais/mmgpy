@@ -26,7 +26,8 @@ import logging
 from typing import TYPE_CHECKING
 
 import numpy as np
-from scipy.spatial import cKDTree
+
+from mmgpy._scipy import cKDTree
 
 if TYPE_CHECKING:
     from mmgpy._mesh import Mesh

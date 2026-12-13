@@ -51,12 +51,17 @@ pip install mmgpy
 # conda-forge
 conda install -c conda-forge mmgpy
 
+# With mesh motion, field transfer, validation, repair and Hessian recovery
+uv pip install "mmgpy[scipy]"
+
 # With UI support
 uv pip install "mmgpy[ui]"
 
 # With elasticity-based displacement propagation
 uv pip install "mmgpy[fem]"
 ```
+
+Core remeshing and NumPy metrics work without SciPy. If you use advanced operations on PyVista datasets, including Cuthill–McKee reordering, install `mmgpy[pyvista,scipy]`. The `ui` and `fem` extras include SciPy.
 
 ### PyVista accessor (`mesh.mmg.remesh(...)`)
 
@@ -226,7 +231,7 @@ discretized = mesh.mmg.remesh_levelset(levelset)
 
 ### Lagrangian motion
 
-Apply a per-vertex displacement and remesh to maintain element quality:
+Install `mmgpy[pyvista,scipy]` to apply a per-vertex displacement and remesh to maintain element quality.
 
 ```python
 import numpy as np

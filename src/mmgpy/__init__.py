@@ -84,9 +84,10 @@ _LAZY_IMPORTS: dict[str, tuple[str, str | None]] = {
     "polydata_from_2d_triangles": ("._pyvista", "polydata_from_2d_triangles"),
     "to_pyvista": ("._pyvista", "to_pyvista"),
     "reorder_cuthill_mckee": ("._reorder", "reorder_cuthill_mckee"),
+    # Only Hessian recovery needs SciPy in the metrics module.
+    "metrics": (".metrics", None),
     # scipy-coupled
     "lagrangian": (".lagrangian", None),
-    "metrics": (".metrics", None),
     "repair": (".repair", None),
     "detect_boundary_vertices": (".lagrangian", "detect_boundary_vertices"),
     "move_mesh": (".lagrangian", "move_mesh"),

@@ -40,7 +40,6 @@ requirements:
     - if: osx
       then: pyobjc-framework-cocoa
     - rich >=13.0.0,<15
-    - scipy >=1.11.0,<2
     - mmgsuite
 
 tests:

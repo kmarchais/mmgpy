@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from contextlib import contextmanager, nullcontext
 from enum import Enum
 from functools import cache
+from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, NamedTuple, cast
 
@@ -129,6 +130,8 @@ def _pop_renum_redirect(kwargs: dict[str, Any]) -> bool:
     else:
         do_rcm = bool(raw)
     if do_rcm:
+        # Reordering runs after remeshing. Fail before mutating the input.
+        import_module("mmgpy._reorder")
         _emit_renum_future_warning()
     return do_rcm
 
@@ -2002,6 +2005,8 @@ class Mesh:
         if not fields_to_transfer:
             return fields_to_transfer, None, None
 
+        # Field interpolation also runs after the in-place native call.
+        import_module("mmgpy._transfer")
         old_vertices = self._impl.get_vertices().copy()
         if self._kind == MeshKind.TETRAHEDRAL:
             impl_3d = cast("MmgMesh3D", self._impl)

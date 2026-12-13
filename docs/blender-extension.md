@@ -4,22 +4,13 @@
   <source src="assets/blender/preview-video.mp4" type="video/mp4">
 </video>
 
-mmgpy ships a Blender 4.2+ add-on that exposes the remeshing pipeline
-through Blender's UI, no scripting required. Under the hood it builds
-a [`pyvista.PolyData`][pyvista.PolyData] from the active mesh and runs
-`polydata.mmg.remesh(...)` against [PyVista's `.mmg` accessor][accessor],
-so every option that's available from Python is reachable from the
-N-panel.
-
-[accessor]: api/index.md
-[pyvista.PolyData]: https://docs.pyvista.org/api/core/_autosummary/pyvista.PolyData
+The Blender extension triangulates the active mesh with BMesh and passes the
+vertices and triangles to MMG through the native `MmgMeshS` binding.
 
 !!! info "Requirements"
 
-    - Blender **4.2+** (uses the new Extensions system)
-    - The released zips bundle mmgpy and every transitive dependency
-      (numpy, pyvista, scipy, vtk, matplotlib, …). No separate `pip
-      install` is needed inside Blender's Python.
+    Blender 4.2 or later provides NumPy. The extension includes mmgpy and
+    runs without SciPy, PyVista or VTK. No separate installation is needed.
 
 ## Marketplace pulse
 
@@ -61,9 +52,6 @@ Then in Blender:
 3. Select the downloaded zip.
 4. Confirm the install in **Add-ons → MMGpy**; the status box shows
    the bundled mmgpy + MMG versions.
-
-Each zip is ~150 MB — the bulk is VTK (~60 MB), SciPy (~40 MB),
-NumPy (~15 MB), and matplotlib (~10 MB).
 
 ## Where the UI lives
 
