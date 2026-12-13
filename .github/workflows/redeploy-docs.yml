@@ -38,18 +38,18 @@ jobs:
   redeploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
           fetch-depth: 0
 
-      - uses: astral-sh/setup-uv@v8.1.0
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           enable-cache: true
 
       - run: uv python install 3.12
 
-      - uses: awalsh128/cache-apt-pkgs-action@latest
+      - uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
         with:
           packages: libvtk9-dev qtbase5-dev qt5-qmake libgl1-mesa-dev libglu1-mesa-dev freeglut3-dev
           version: 1.0
@@ -71,8 +71,8 @@ jobs:
       - name: Deploy with mike
         run: |
           if [[ "${{ inputs.set_latest }}" == "true" ]]; then
-            uv run mike deploy "${{ inputs.version }}" latest --update-aliases --push
-            uv run mike set-default latest --push
+            uv run --group docs mike deploy "${{ inputs.version }}" latest --update-aliases --push
+            uv run --group docs mike set-default latest --push
           else
-            uv run mike deploy "${{ inputs.version }}" --push
+            uv run --group docs mike deploy "${{ inputs.version }}" --push
           fi

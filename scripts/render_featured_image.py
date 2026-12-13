@@ -23,14 +23,17 @@ import tempfile
 from pathlib import Path
 
 # bpy must be imported before bmesh (bmesh ships inside the bpy package);
-# the ``scripts/**`` ruff ignore list disables import-order linting here.
+# isort: split
 import bpy
+
+# isort: split
 import bmesh
 import matplotlib as mpl
-import mmgpy  # noqa: F401  registers the pv.PolyData.mmg accessor
 import numpy as np
 import pyvista as pv
 from PIL import Image, ImageDraw, ImageFont
+
+import mmgpy  # ruff: ignore[unused-import]  registers the pv.PolyData.mmg accessor
 
 WIDTH, HEIGHT = 1920, 1080
 HEADER_H = 80
@@ -120,7 +123,7 @@ def make_suzanne() -> tuple[np.ndarray, np.ndarray]:
 
 
 def remesh(
-    verts: np.ndarray, faces: np.ndarray, **opts
+    verts: np.ndarray, faces: np.ndarray, **opts: float | bool
 ) -> tuple[np.ndarray, np.ndarray]:
     """Run MMG surface remesh via the PyVista accessor."""
     faces_pv = np.column_stack([np.full(len(faces), 3, np.int64), faces]).ravel()
@@ -378,6 +381,7 @@ def setup_lights(bbox: np.ndarray) -> None:
 
 
 def render(path: Path) -> None:
+    """Render the active scene to the requested image."""
     bpy.context.scene.render.filepath = str(path)
     bpy.ops.render.render(write_still=True)
 
@@ -389,15 +393,15 @@ def _font(path: str, size: int) -> ImageFont.ImageFont:
         return ImageFont.load_default()
 
 
-def render_distribution(
+# Keep the drawing coordinates and intermediate geometry local to this pass.
+def render_distribution(  # ruff: ignore[too-many-locals]
     qualities: np.ndarray,
     width: int,
     height: int,
     *,
     n_bins: int = 60,
 ) -> tuple[Image.Image, int]:
-    """Histogram of triangle qualities, each bar coloured by the same
-    colormap (with sigmoid stretch) used on the surface.
+    """Draw the quality histogram with the same colours as the surface.
 
     Each bar's colour tells you *which* triangles it counts; its height
     tells you *how many*. Empty bins keep a thin baseline so the full
@@ -444,7 +448,8 @@ def render_distribution(
     return img, mean_x
 
 
-def compose(
+# Keep the drawing coordinates and intermediate geometry local to this pass.
+def compose(  # ruff: ignore[too-many-locals, too-many-statements]
     body_png: Path,
     out: Path,
     left_q: np.ndarray,
@@ -461,7 +466,11 @@ def compose(
     f_tick = _font("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 24)
 
     def centered(
-        text: str, font: ImageFont.ImageFont, cx: int, cy: int, fill=TEXT_RGBA
+        text: str,
+        font: ImageFont.ImageFont,
+        cx: int,
+        cy: int,
+        fill: tuple[int, ...] = TEXT_RGBA,
     ) -> None:
         bb = draw.textbbox((0, 0), text, font=font)
         w, h = bb[2] - bb[0], bb[3] - bb[1]
@@ -580,7 +589,8 @@ def compose(
     canvas.convert("RGB").save(out, "PNG", optimize=True)
 
 
-def render_pass(engine: str, out_path: Path) -> None:
+# Keep the drawing coordinates and intermediate geometry local to this pass.
+def render_pass(engine: str, out_path: Path) -> None:  # ruff: ignore[too-many-locals]
     """Build the scene from scratch for `engine` and render into `out_path`.
 
     We rebuild the whole scene per engine because EEVEE / Cycles share
@@ -601,7 +611,14 @@ def render_pass(engine: str, out_path: Path) -> None:
     # triangles inherited from the first remesh's seed mesh. Sweep showed
     # two-stage cuts triangles below 0.5 quality from 166 (baseline) ->
     # 14 (two-stage), and lifts mean quality from 0.881 -> 0.955.
-    mmg_opts = dict(hmin=0.04, hmax=0.08, hgrad=1.1, ar=90, nreg=True, optim=True)
+    mmg_opts = {
+        "hmin": 0.04,
+        "hmax": 0.08,
+        "hgrad": 1.1,
+        "ar": 90,
+        "nreg": True,
+        "optim": True,
+    }
     verts_b, faces_b = remesh(verts_a, faces_a, **mmg_opts)
     verts_b, faces_b = remesh(verts_b, faces_b, **mmg_opts)
 

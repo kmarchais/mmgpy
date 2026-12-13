@@ -31,7 +31,7 @@ For a surface-only mesh, see examples/mmgs/ellipsoid_sdf.py.
 import numpy as np
 import pyvista as pv
 
-import mmgpy  # noqa: F401  -- registers the .mmg accessor
+import mmgpy  # ruff: ignore[unused-import]  -- registers the .mmg accessor
 
 
 def create_ellipsoid_sdf_grid(
@@ -174,7 +174,13 @@ def main() -> None:
     )
 
     # Visualization
-    pl = pv.Plotter(shape=(1, 2), window_size=(1400, 700))
+    pl = pv.Plotter(
+        shape=(1, 2),
+        border=True,
+        border_color="black",
+        border_width=2,
+        window_size=(1400, 700),
+    )
 
     # Left: Surface mesh
     pl.subplot(0, 0)

@@ -11,7 +11,7 @@ from mmgpy import (
     ValidationIssue,
     ValidationReport,
 )
-from mmgpy._mesh import Mesh
+from mmgpy._mesh import Mesh, _mesh_from_impl
 from mmgpy._mmgpy import MmgMesh2D, MmgMesh3D, MmgMeshS
 
 
@@ -173,7 +173,7 @@ class TestMmgMesh3DValidation:
         raw_mesh.set_mesh_size(vertices=len(vertices), tetrahedra=len(tet))
         raw_mesh.set_vertices(vertices)
         raw_mesh.set_tetrahedra(tet)
-        mesh = Mesh._from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
+        mesh = _mesh_from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
 
         # Mesh should be valid after MMG's internal reordering
         report = mesh.validate(detailed=True)
@@ -197,7 +197,7 @@ class TestMmgMesh3DValidation:
         vertices, tetrahedra = create_test_mesh_3d()
         mesh = Mesh(vertices, tetrahedra)
 
-        report = mesh.validate(detailed=True, check_geometry=False)
+        report = mesh.validate(detailed=True, checks={"topology", "quality"})
         assert report.is_valid is True
         # No geometry-related issues should be reported
         geometry_check_names = ("inverted_elements", "degenerate_elements")
@@ -211,8 +211,16 @@ class TestMmgMesh3DValidation:
         vertices, tetrahedra = create_test_mesh_3d()
         mesh = Mesh(vertices, tetrahedra)
 
-        report = mesh.validate(detailed=True, check_quality=False)
+        report = mesh.validate(detailed=True, checks={"geometry", "topology"})
         assert report.quality is None
+
+    def test_unknown_check_name_raises(self) -> None:
+        """A typo in ``checks`` is rejected up front, not silently dropped."""
+        vertices, tetrahedra = create_test_mesh_3d()
+        mesh = Mesh(vertices, tetrahedra)
+
+        with pytest.raises(ValueError, match="unknown validation checks"):
+            mesh.validate(checks={"geomerty"})  # type: ignore[arg-type]  # codespell:ignore geomerty
 
 
 # =============================================================================
@@ -285,7 +293,7 @@ class TestMmgMesh2DValidation:
         raw_mesh.set_mesh_size(vertices=len(vertices), triangles=len(tri))
         raw_mesh.set_vertices(vertices)
         raw_mesh.set_triangles(tri)
-        mesh = Mesh._from_impl(raw_mesh, MeshKind.TRIANGULAR_2D)
+        mesh = _mesh_from_impl(raw_mesh, MeshKind.TRIANGULAR_2D)
 
         # Mesh should be valid (MMG may fix orientation or store as-is)
         report = mesh.validate(detailed=True)
@@ -471,8 +479,8 @@ class TestValidationError:
             # which is fine - just verify the basic functionality
         except ValidationError as exc:
             # Verify the exception has the report attached
-            assert exc.report is not None  # noqa: PT017
-            assert isinstance(exc.report, ValidationReport)  # noqa: PT017
+            assert exc.report is not None  # ruff: ignore[pytest-assert-in-except]
+            assert isinstance(exc.report, ValidationReport)  # ruff: ignore[pytest-assert-in-except]
 
 
 # =============================================================================
@@ -520,7 +528,7 @@ class TestValidationEdgeCases:
         raw_mesh.set_mesh_size(vertices=len(vertices), tetrahedra=len(tet))
         raw_mesh.set_vertices(vertices)
         raw_mesh.set_tetrahedra(tet)
-        mesh = Mesh._from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
+        mesh = _mesh_from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
 
         report = mesh.validate(detailed=True)
         degenerate_warnings = [
@@ -567,7 +575,7 @@ class TestValidationEdgeCases:
         raw_mesh.set_mesh_size(vertices=len(vertices), tetrahedra=len(tetrahedra))
         raw_mesh.set_vertices(vertices)
         raw_mesh.set_tetrahedra(tetrahedra)
-        mesh = Mesh._from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
+        mesh = _mesh_from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
 
         report = mesh.validate(detailed=True)
         orphan_warnings = [w for w in report.warnings if "orphan" in w.check_name]
@@ -604,7 +612,7 @@ class TestValidationEdgeCases:
         raw_mesh.set_mesh_size(vertices=len(vertices), triangles=len(triangles))
         raw_mesh.set_vertices(vertices)
         raw_mesh.set_triangles(triangles)
-        mesh = Mesh._from_impl(raw_mesh, MeshKind.TRIANGULAR_2D)
+        mesh = _mesh_from_impl(raw_mesh, MeshKind.TRIANGULAR_2D)
 
         # This mesh should validate without non-manifold issues
         # (each edge has max 2 faces)
@@ -758,7 +766,7 @@ class TestDuplicateVertexDetection:
         raw_mesh.set_mesh_size(vertices=len(vertices), tetrahedra=len(tetrahedra))
         raw_mesh.set_vertices(vertices)
         raw_mesh.set_tetrahedra(tetrahedra)
-        mesh = Mesh._from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
+        mesh = _mesh_from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
 
         report = mesh.validate(detailed=True)
         duplicate_warnings = [w for w in report.warnings if "duplicate" in w.check_name]
@@ -778,7 +786,7 @@ class TestDuplicateVertexDetection:
         raw_mesh.set_mesh_size(vertices=len(vertices), tetrahedra=len(tetrahedra))
         raw_mesh.set_vertices(vertices)
         raw_mesh.set_tetrahedra(tetrahedra)
-        mesh = Mesh._from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
+        mesh = _mesh_from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
 
         report = mesh.validate(detailed=True)
         duplicate_warnings = [w for w in report.warnings if "duplicate" in w.check_name]
@@ -796,7 +804,7 @@ class TestDuplicateVertexDetection:
         raw_mesh.set_mesh_size(vertices=len(vertices), tetrahedra=len(tetrahedra))
         raw_mesh.set_vertices(vertices)
         raw_mesh.set_tetrahedra(tetrahedra)
-        mesh = Mesh._from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
+        mesh = _mesh_from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
 
         report = mesh.validate(detailed=True)
         duplicate_warnings = [w for w in report.warnings if "duplicate" in w.check_name]
@@ -853,7 +861,7 @@ class TestDuplicateVertexDetection:
         raw_mesh.set_mesh_size(vertices=len(vertices), tetrahedra=len(tetrahedra))
         raw_mesh.set_vertices(vertices)
         raw_mesh.set_tetrahedra(tetrahedra)
-        mesh = Mesh._from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
+        mesh = _mesh_from_impl(raw_mesh, MeshKind.TETRAHEDRAL)
 
         report = mesh.validate(detailed=True)
         duplicate_warnings = [w for w in report.warnings if "duplicate" in w.check_name]
@@ -877,7 +885,7 @@ class TestDuplicateVertexDetection:
         raw_mesh.set_mesh_size(vertices=len(vertices), triangles=len(triangles))
         raw_mesh.set_vertices(vertices)
         raw_mesh.set_triangles(triangles)
-        mesh = Mesh._from_impl(raw_mesh, MeshKind.TRIANGULAR_2D)
+        mesh = _mesh_from_impl(raw_mesh, MeshKind.TRIANGULAR_2D)
 
         report = mesh.validate(detailed=True)
         duplicate_warnings = [w for w in report.warnings if "duplicate" in w.check_name]
@@ -909,7 +917,7 @@ class TestDuplicateVertexDetection:
         raw_mesh.set_mesh_size(vertices=len(vertices), triangles=len(triangles))
         raw_mesh.set_vertices(vertices)
         raw_mesh.set_triangles(triangles)
-        mesh = Mesh._from_impl(raw_mesh, MeshKind.TRIANGULAR_SURFACE)
+        mesh = _mesh_from_impl(raw_mesh, MeshKind.TRIANGULAR_SURFACE)
 
         report = mesh.validate(detailed=True)
         duplicate_warnings = [w for w in report.warnings if "duplicate" in w.check_name]

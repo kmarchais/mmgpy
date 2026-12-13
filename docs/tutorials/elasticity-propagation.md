@@ -34,7 +34,7 @@ re-entrant corner and the foot bows visibly.
 
 ![Laplacian vs elasticity on a 2D L-bracket](../assets/elasticity_propagation_2d.gif)
 
-<!-- pytest-codeblocks:skip -->
+<!-- pytestmark: skip -->
 
 ```python
 from mmgpy.lagrangian import (
@@ -46,11 +46,18 @@ from mmgpy.lagrangian import (
 # boundary_displacement: (N, 2), zero on interior, prescribed on boundary
 
 field_lap = propagate_displacement(
-    vertices, elements, boundary_mask, boundary_displacement,
+    vertices,
+    elements,
+    boundary_mask,
+    boundary_displacement,
 )
 field_ela = propagate_displacement_elasticity(
-    vertices, elements, boundary_mask, boundary_displacement,
-    E=1e6, nu=0.3,
+    vertices,
+    elements,
+    boundary_mask,
+    boundary_displacement,
+    E=1e6,
+    nu=0.3,
 )
 ```
 
@@ -73,7 +80,7 @@ Full script:
 The accessor's `move()` method exposes the propagator via the
 `propagation_method` keyword:
 
-<!-- pytest-codeblocks:skip -->
+<!-- pytestmark: skip -->
 
 ```python
 import numpy as np
@@ -97,8 +104,6 @@ moved_ela = mesh.mmg.move(
 
 ## Installing the `fedoo` extra
 
-<!-- pytest-codeblocks:skip -->
-
 ```bash
 uv sync --extra fem
 # or
@@ -114,8 +119,6 @@ and `propagation_method="elasticity"` need it.
 `fedoo` is published on PyPI but not on conda-forge, so the `[fem]` extra
 isn't reachable via `conda install mmgpy`. Install fedoo separately into
 the same environment:
-
-<!-- pytest-codeblocks:skip -->
 
 ```bash
 conda install -c conda-forge mmgpy

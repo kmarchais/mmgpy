@@ -58,6 +58,35 @@ uv pip install "mmgpy[ui]"
 uv pip install "mmgpy[fem]"
 ```
 
+### PyVista accessor (`mesh.mmg.remesh(...)`)
+
+The `.mmg` accessor and the Medit `.mesh` / `.meshb` reader/writer (see [How it works](#how-it-works)) activate whenever **pyvista >= 0.48** is importable in the same environment as mmgpy. Either of these gives you that:
+
+```bash
+pip install mmgpy pyvista        # mmgpy + latest pyvista
+pip install "mmgpy[pyvista]"     # same effect, version-pinned to >=0.48,<1
+```
+
+If pyvista isn't installed (or is older than 0.48, which predates the plugin entry-point system), the accessor simply isn't registered. `import mmgpy` still works, and the in-memory `MmgMesh2D` / `MmgMesh3D` / `MmgMeshS` API and `mmgpy.mmgs.remesh(...)` file path stay available.
+
+### Without PyVista
+
+For headless / server / CI use, the slim install (`pip install mmgpy`, no pyvista, no VTK) exposes the C-binding mesh classes directly. Build a mesh from numpy arrays, attach fields via item syntax, and remesh in place:
+
+```python
+import numpy as np
+from mmgpy import MmgMeshS
+
+mesh = MmgMeshS(vertices, triangles)  # numpy arrays, shape (Nv, 3) and (Nt, 3)
+mesh["metric"] = sizing_array  # optional: per-vertex isotropic size
+mesh.remesh(hmin=0.01, hmax=0.1, hausd=0.005)
+
+verts_out = mesh.get_vertices()
+tris_out = mesh.get_triangles()
+```
+
+`MmgMesh2D` (planar triangular) and `MmgMesh3D` (tetrahedral) follow the same pattern. File-based round trips are also available without pyvista via `mmgpy.mmg2d.remesh(in_path, out_path, options={...})` and its `mmg3d` / `mmgs` siblings.
+
 ### Using uv for project management
 
 ```bash
@@ -126,10 +155,20 @@ remeshed = mesh.mmg.remesh(
     local_sizing=[
         {"shape": "sphere", "center": [0.5, 0.5, 0.5], "radius": 0.2, "size": 0.01},
         {"shape": "box", "bounds": [[0, 0, 0], [0.3, 0.3, 0.3]], "size": 0.02},
-        {"shape": "cylinder", "point1": [0, 0, 0], "point2": [0, 0, 1],
-         "radius": 0.1, "size": 0.01},
-        {"shape": "from_point", "point": [0.5, 0.5, 0.5],
-         "near_size": 0.01, "far_size": 0.1, "influence_radius": 0.3},
+        {
+            "shape": "cylinder",
+            "point1": [0, 0, 0],
+            "point2": [0, 0, 1],
+            "radius": 0.1,
+            "size": 0.01,
+        },
+        {
+            "shape": "from_point",
+            "point": [0.5, 0.5, 0.5],
+            "near_size": 0.01,
+            "far_size": 0.1,
+            "influence_radius": 0.3,
+        },
     ],
 )
 ```
@@ -167,7 +206,10 @@ from mmgpy.metrics import compute_hessian, create_metric_from_hessian
 
 hessian = compute_hessian(vertices, triangles, field)
 mesh.point_data["metric"] = create_metric_from_hessian(
-    hessian, target_error=5e-3, hmin=3e-3, hmax=8e-2,
+    hessian,
+    target_error=5e-3,
+    hmin=3e-3,
+    hmax=8e-2,
 )
 remeshed = mesh.mmg.remesh(hgrad=2.0)
 ```
@@ -177,9 +219,7 @@ remeshed = mesh.mmg.remesh(hgrad=2.0)
 ```python
 import numpy as np
 
-levelset = (
-    np.linalg.norm(mesh.points - [0.5, 0.5, 0.5], axis=1) - 0.3
-).reshape(-1, 1)
+levelset = (np.linalg.norm(mesh.points - [0.5, 0.5, 0.5], axis=1) - 0.3).reshape(-1, 1)
 
 discretized = mesh.mmg.remesh_levelset(levelset)
 ```
@@ -258,10 +298,10 @@ The `_O3` suffix variants (`mmg3d_O3`, etc.) are also available for compatibilit
 
 **[kmarchais.github.io/mmgpy](https://kmarchais.github.io/mmgpy)**
 
-- [Quick Start](https://kmarchais.github.io/mmgpy/getting-started/quickstart/)
-- [Tutorials](https://kmarchais.github.io/mmgpy/tutorials/basic-remeshing/)
-- [API Reference](https://kmarchais.github.io/mmgpy/api/)
-- [Examples](https://kmarchais.github.io/mmgpy/examples/)
+- [Quick Start](https://kmarchais.github.io/mmgpy/latest/getting-started/quickstart/)
+- [Tutorials](https://kmarchais.github.io/mmgpy/latest/tutorials/basic-remeshing/)
+- [API Reference](https://kmarchais.github.io/mmgpy/latest/api/)
+- [Examples](https://kmarchais.github.io/mmgpy/latest/examples/)
 
 ## Contributing
 

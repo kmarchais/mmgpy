@@ -2,7 +2,7 @@
 
 ![MMGpy on extensions.blender.org](assets/blender/featured-image.png)
 
-<video controls muted loop playsinline width="100%" poster="assets/blender/featured-image.png">
+<video controls muted loop playsinline width="100%" poster="../assets/blender/featured-image.png">
   <source src="assets/blender/preview-video.mp4" type="video/mp4">
 </video>
 
@@ -22,6 +22,15 @@ N-panel.
     - The released zips bundle mmgpy and every transitive dependency
       (numpy, pyvista, scipy, vtk, matplotlib, …). No separate `pip
       install` is needed inside Blender's Python.
+
+## Marketplace pulse
+
+<div
+  id="blender-extension-stats"
+  class="mmgpy-extension-stats"
+>
+  <p class="mmgpy-empty-state">Loading Blender Extensions stats...</p>
+</div>
 
 ## Install
 
@@ -111,10 +120,12 @@ entry on the `.mmg.remesh` call.
 
 Behind the scenes each constraint maps to
 
+<!-- codeblock-name: test_page -->
+
 ```python
-{"shape": "sphere",  "center": [...], "radius": ..., "size": ...}
+{"shape": "sphere", "center": [...], "radius": ..., "size": ...}
 # or
-{"shape": "box",     "bounds":  [...],                 "size": ...}
+{"shape": "box", "bounds": [...], "size": ...}
 ```
 
 in the `local_sizing=[...]` kwarg.
@@ -175,8 +186,6 @@ against an unreleased mmgpy version, the canonical pipeline lives in
 [workflow]: https://github.com/kmarchais/mmgpy/blob/main/.github/workflows/build-blender-extension.yml
 
 In short:
-
-<!-- pytest-codeblocks:skip -->
 
 ```bash
 # 1. Build the mmgpy wheel into ./blender_mmgpy/wheels

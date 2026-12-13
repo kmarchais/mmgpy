@@ -2,8 +2,11 @@
 
 ## Requirements
 
-- Python 3.10 or higher
+- Python 3.11–3.14
 - A supported operating system: Windows, macOS, or Linux
+
+Python 3.15 support is pending compatible VTK wheels for PyVista and
+HDF5/Simcoon wheels for the optional FEM integration.
 
 ## Installing from PyPI
 
@@ -16,8 +19,6 @@ The fastest way to install mmgpy:
     ```
 
 === "pip"
-
-    <!-- pytest-codeblocks:skip -->
 
     ```bash
     pip install mmgpy
@@ -43,15 +44,11 @@ PyPI wheels bundle all native libraries (MMG, VTK), so no compiler or system pac
 
 If you use conda or mamba for scientific computing:
 
-<!-- pytest-codeblocks:skip -->
-
 ```bash
 conda install -c conda-forge mmgpy
 ```
 
 or with [pixi](https://pixi.sh/):
-
-<!-- pytest-codeblocks:skip -->
 
 ```bash
 pixi add mmgpy
@@ -70,8 +67,6 @@ Use **PyPI** for the fastest, most portable setup. Use **conda-forge** when you 
 
 Lagrangian motion is available on every install channel via `mmgpy.move_mesh`. The default Laplacian propagator has no extra dependencies; the elasticity propagator requires the optional [`fedoo`](https://github.com/3MAH/fedoo) extra:
 
-<!-- pytest-codeblocks:skip -->
-
 ```bash
 uv pip install "mmgpy[fem]"
 ```
@@ -79,8 +74,6 @@ uv pip install "mmgpy[fem]"
 ## Installing from Source
 
 To install the latest development version:
-
-<!-- pytest-codeblocks:skip -->
 
 ```bash
 pip install git+https://github.com/kmarchais/mmgpy.git
@@ -90,14 +83,16 @@ pip install git+https://github.com/kmarchais/mmgpy.git
 
 Building from source requires:
 
-- CMake >= 3.15
+- CMake >= 3.25
 - C++ compiler with C++17 support
-- pybind11 >= 3.0.0
-- scikit-build-core >= 0.11.5
+- pybind11 >= 3.0.4
+- scikit-build-core >= 1.0.0
 
 ## Verifying Installation
 
 After installation, verify that mmgpy is working correctly:
+
+<!-- codeblock-name: test_page -->
 
 ```python
 import mmgpy
@@ -108,18 +103,23 @@ print(f"MMG version: {mmgpy.MMG_VERSION}")
 
 Test basic functionality:
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import numpy as np
 import pyvista as pv
 import mmgpy  # noqa: F401  -- registers the .mmg accessor
 
 # Create a simple tetrahedral mesh
-vertices = np.array([
-    [0, 0, 0],
-    [1, 0, 0],
-    [0, 1, 0],
-    [0, 0, 1],
-], dtype=np.float64)
+vertices = np.array(
+    [
+        [0, 0, 0],
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+    ],
+    dtype=np.float64,
+)
 
 tetrahedra = np.array([[0, 1, 2, 3]], dtype=np.int32)
 
@@ -146,14 +146,19 @@ If you encounter DLL loading errors on Windows:
 1. Ensure Visual C++ Redistributable is installed
 2. Try enabling debug mode to see DLL search paths:
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import mmgpy
+
 mmgpy.enable_debug()
 ```
 
 ### Debug Logging
 
 Enable detailed logging to diagnose issues:
+
+<!-- codeblock-name: test_page -->
 
 ```python
 import mmgpy

@@ -6,6 +6,8 @@ This tutorial covers remeshing 3D surface meshes with mmgpy.
 
 Surface meshes can be loaded from various formats via PyVista:
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import pyvista as pv
 import mmgpy  # noqa: F401  -- registers reader/writer + accessor
@@ -23,6 +25,8 @@ mesh = pv.read("surface.mesh")
 ## Basic Surface Remeshing
 
 Remesh a surface with target edge lengths:
+
+<!-- codeblock-name: test_page -->
 
 ```python
 import pyvista as pv
@@ -43,7 +47,7 @@ print(f"Triangles: {mesh.n_cells} -> {remeshed.n_cells}")
 
 The `hausd` parameter is crucial for surface meshes - it controls how closely the remeshed surface approximates the original:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 # Tight approximation (more triangles, better geometry)
@@ -60,7 +64,7 @@ Setting `hausd` too large can cause loss of geometric features. Start with small
 
 MMG can detect and preserve sharp edges based on the angle between adjacent faces:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 remeshed = mesh.mmg.remesh(
@@ -74,7 +78,7 @@ remeshed = mesh.mmg.remesh(
 
 To prevent vertex movement during remeshing (vertices stay in place, but edges may still be swapped or split):
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 remeshed = mesh.mmg.remesh(
@@ -87,7 +91,7 @@ remeshed = mesh.mmg.remesh(
 
 For smooth surfaces without sharp features:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 from mmgpy import MmgSOptions
@@ -95,8 +99,8 @@ from mmgpy import MmgSOptions
 opts = MmgSOptions(
     hmax=0.1,
     hausd=0.0001,  # Tight approximation
-    hgrad=1.1,     # Gentle size gradation
-    ar=180,        # No ridge detection
+    hgrad=1.1,  # Gentle size gradation
+    ar=180,  # No ridge detection
 )
 
 remeshed = mesh.mmg.remesh(opts)
@@ -106,7 +110,7 @@ remeshed = mesh.mmg.remesh(opts)
 
 For industrial/CAD parts with sharp edges:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 from mmgpy import MmgSOptions
@@ -125,6 +129,8 @@ remeshed = mesh.mmg.remesh(opts)
 
 The accessor works on any PyVista geometry without an intermediate wrapper:
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import pyvista as pv
 import mmgpy  # noqa: F401
@@ -137,6 +143,8 @@ remeshed.plot(show_edges=True)
 ## Visualization
 
 Visualize before and after:
+
+<!-- codeblock-name: test_page -->
 
 ```python
 import pyvista as pv
@@ -160,6 +168,8 @@ pl.show()
 ```
 
 ## Complete Example
+
+<!-- codeblock-name: test_page -->
 
 ```python
 import pyvista as pv

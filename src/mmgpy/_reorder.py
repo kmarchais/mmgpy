@@ -14,13 +14,15 @@ import numpy as np
 import pyvista as pv
 from scipy.sparse import csgraph, csr_matrix
 
-from mmgpy._topology import vertex_adjacency
+from mmgpy._topology import MIN_VERTICES_FOR_EDGE, vertex_adjacency
 
 if TYPE_CHECKING:
     from numpy.typing import NDArray
 
     from mmgpy._mesh import Mesh
     from mmgpy._mmgpy import MmgMesh3D
+
+_CONNECTIVITY_NDIM = 2
 
 
 def _split_legacy_cells(
@@ -41,7 +43,7 @@ def _split_legacy_cells(
     i = 0
     while i < arr.size:
         n = int(arr[i])
-        if n >= 2:  # noqa: PLR2004
+        if n >= MIN_VERTICES_FOR_EDGE:
             row = arr[i + 1 : i + 1 + n].astype(np.int32, copy=False)
             blocks_by_width.setdefault(n, []).append(row)
         i += 1 + n
@@ -70,7 +72,7 @@ def _collect_element_blocks(
     out: list[NDArray[np.int32]] = []
     for conn in dataset.cells_dict.values():
         arr = np.asarray(conn, dtype=np.int32)
-        if arr.ndim == 2 and arr.shape[1] >= 2:  # noqa: PLR2004
+        if arr.ndim == _CONNECTIVITY_NDIM and arr.shape[1] >= MIN_VERTICES_FOR_EDGE:
             out.append(arr)
     return out
 
@@ -222,7 +224,7 @@ def _remap_connectivity(
     inv_perm: NDArray[np.int64],
 ) -> None:
     """Rewrite vertex indices in *dataset*'s VTK cell arrays."""
-    from vtkmodules.util.numpy_support import (  # noqa: PLC0415
+    from vtkmodules.util.numpy_support import (  # ruff: ignore[import-outside-top-level]
         numpy_to_vtk,
         vtk_to_numpy,
     )
@@ -266,7 +268,7 @@ def _collect_mesh_element_blocks(
         absent.
 
     """
-    from mmgpy._mesh import MeshKind  # noqa: PLC0415
+    from mmgpy._mesh import MeshKind  # ruff: ignore[import-outside-top-level]
 
     blocks: list[NDArray[np.int32]] = []
     tets: tuple[NDArray[np.int32], NDArray[np.int64]] | None = None
@@ -305,17 +307,39 @@ def _snapshot_permuted_fields(
 
     """
     mmg_snapshots: dict[str, NDArray[np.float64]] = {}
-    for name in mesh._MMG_FIELDS:  # noqa: SLF001
-        data = mesh._try_get_field(name)  # noqa: SLF001
+    for name in mesh._MMG_FIELDS:  # ruff: ignore[private-member-access]
+        data = mesh._try_get_field(name)  # ruff: ignore[private-member-access]
         if data is not None and len(data) == n_vertices:
             mmg_snapshots[name] = np.asarray(data)[perm]
 
     user_snapshots = {
         name: np.asarray(values)[perm]
-        for name, values in mesh._user_fields.items()  # noqa: SLF001
+        for name, values in mesh._user_fields.items()  # ruff: ignore[private-member-access]
         if len(values) == n_vertices
     }
     return mmg_snapshots, user_snapshots
+
+
+def _apply_permuted_elements(
+    mesh: Mesh,
+    inv_perm32: NDArray[np.int32],
+    tets: tuple[NDArray[np.int32], NDArray[np.int64]] | None,
+    tris: tuple[NDArray[np.int32], NDArray[np.int64]] | None,
+    edge_block: tuple[NDArray[np.int32], NDArray[np.int64]],
+) -> None:
+    """Write each element block back to *mesh* with vertex indices remapped."""
+    from mmgpy._mesh import MeshKind  # ruff: ignore[import-outside-top-level]
+
+    if mesh.kind == MeshKind.TETRAHEDRAL and tets is not None:
+        tetrahedra, tetrahedra_refs = tets
+        impl_3d = cast("MmgMesh3D", mesh._impl)  # ruff: ignore[private-member-access]
+        impl_3d.set_tetrahedra(inv_perm32[tetrahedra], tetrahedra_refs)
+    if tris is not None:
+        triangles, triangle_refs = tris
+        mesh.set_triangles(inv_perm32[triangles], triangle_refs)
+    edges, edge_refs = edge_block
+    if edges.size:
+        mesh.set_edges(inv_perm32[edges], edge_refs)
 
 
 def _apply_rcm_to_mesh(mesh: Mesh) -> None:
@@ -325,14 +349,12 @@ def _apply_rcm_to_mesh(mesh: Mesh) -> None:
     every MMG-known field stored on the C++ side (metric, displacement,
     levelset, tensor), and every user field. Sizes are preserved.
     """
-    from mmgpy._mesh import MeshKind  # noqa: PLC0415
-
     vertices, vertex_refs = mesh.get_vertices_with_refs()
     n_vertices = len(vertices)
     if n_vertices == 0:
         return
 
-    blocks, tets, tris, (edges, edge_refs) = _collect_mesh_element_blocks(mesh)
+    blocks, tets, tris, edge_block = _collect_mesh_element_blocks(mesh)
     if not blocks:
         return
 
@@ -342,24 +364,16 @@ def _apply_rcm_to_mesh(mesh: Mesh) -> None:
     mmg_snapshots, user_snapshots = _snapshot_permuted_fields(mesh, perm, n_vertices)
 
     mesh.set_vertices(vertices[perm], vertex_refs[perm])
-    if mesh.kind == MeshKind.TETRAHEDRAL and tets is not None:
-        tetrahedra, tetrahedra_refs = tets
-        impl_3d = cast("MmgMesh3D", mesh._impl)  # noqa: SLF001
-        impl_3d.set_tetrahedra(inv_perm32[tetrahedra], tetrahedra_refs)
-    if tris is not None:
-        triangles, triangle_refs = tris
-        mesh.set_triangles(inv_perm32[triangles], triangle_refs)
-    if edges.size:
-        mesh.set_edges(inv_perm32[edges], edge_refs)
+    _apply_permuted_elements(mesh, inv_perm32, tets, tris, edge_block)
 
     for name, permuted in mmg_snapshots.items():
-        mesh._impl.set_field(name, permuted)  # noqa: SLF001
+        mesh._impl.set_field(name, permuted)  # ruff: ignore[private-member-access]
     for name, permuted in user_snapshots.items():
-        mesh._user_fields[name] = permuted  # noqa: SLF001
+        mesh._user_fields[name] = permuted  # ruff: ignore[private-member-access]
 
-    if mesh._lazy_source is not None:  # noqa: SLF001
-        mesh._lazy_source.invalidate()  # noqa: SLF001
-        mesh._lazy_source = None  # noqa: SLF001
+    if mesh._lazy_source is not None:  # ruff: ignore[private-member-access]
+        mesh._lazy_source.invalidate()  # ruff: ignore[private-member-access]
+        mesh._lazy_source = None  # ruff: ignore[private-member-access]
 
 
 __all__ = ["reorder_cuthill_mckee"]
