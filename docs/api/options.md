@@ -53,10 +53,11 @@ members: - **init** - fine - coarse - optimize_only - to_dict
 
 ### Geometric Parameters
 
-| Parameter | Type    | Description                                        |
-| --------- | ------- | -------------------------------------------------- |
-| `hausd`   | `float` | Hausdorff distance: max distance to input geometry |
-| `angle`   | `float` | Ridge detection angle in degrees (default: 45.0)   |
+| Parameter       | Type           | Description                                                |
+| --------------- | -------------- | ---------------------------------------------------------- |
+| `hausd`         | `float`        | Hausdorff distance: max distance to input geometry         |
+| `ar`            | `float`        | Ridge detection threshold in degrees (default: 45.0)       |
+| `detect_ridges` | `bool \| None` | Enable ridge detection; `False` is equivalent to CLI `-nr` |
 
 ### Control Parameters
 
@@ -100,6 +101,8 @@ exposed as fields on the dataclasses:
 
 ### Basic Usage
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import pyvista as pv
 import mmgpy  # noqa: F401  -- registers reader/writer + accessor
@@ -119,6 +122,8 @@ remeshed = mesh.mmg.remesh(opts)
 
 ### Factory Methods
 
+<!-- codeblock-name: test_page -->
+
 ```python
 from mmgpy import Mmg3DOptions
 
@@ -134,7 +139,7 @@ opt_opts = Mmg3DOptions.optimize_only()
 
 ### Converting to Dictionary
 
-<!-- mmgpy-test:skip -->
+<!-- pytestmark: skip -->
 
 ```python
 opts = Mmg3DOptions(hmax=0.1, hausd=0.001)
@@ -149,6 +154,8 @@ remeshed = mesh.mmg.remesh(**opts.to_dict())
 
 ### Customizing Presets
 
+<!-- codeblock-name: test_page -->
+
 ```python
 # Start with fine preset values, then customize
 custom = Mmg3DOptions(hmax=0.05, hausd=0.01, hgrad=1.2, verbose=1)
@@ -158,7 +165,7 @@ custom = Mmg3DOptions(hmax=0.05, hausd=0.01, hgrad=1.2, verbose=1)
 
 Options objects and keyword arguments cannot be mixed:
 
-<!-- mmgpy-test:skip -->
+<!-- pytestmark: skip -->
 
 ```python
 # Correct: use options object
@@ -175,37 +182,45 @@ remeshed = mesh.mmg.remesh(opts, verbose=1)  # TypeError!
 
 ### For Quality Optimization
 
+<!-- codeblock-name: test_page -->
+
 ```python
 opts = Mmg3DOptions(
-    optim=1,       # Enable optimization mode
-    noinsert=1,    # Don't add vertices
-    hgrad=1.1,     # Gentle gradation
+    optim=1,  # Enable optimization mode
+    noinsert=1,  # Don't add vertices
+    hgrad=1.1,  # Gentle gradation
 )
 ```
 
 ### For Surface Preservation
 
+<!-- codeblock-name: test_page -->
+
 ```python
 opts = Mmg3DOptions(
     hmax=0.1,
     hausd=0.0001,  # Tight approximation
-    nosurf=1,      # Preserve surface vertices
+    nosurf=1,  # Preserve surface vertices
 )
 ```
 
 ### For CFD Meshes
 
+<!-- codeblock-name: test_page -->
+
 ```python
 opts = Mmg3DOptions(
     hmin=0.001,
     hmax=0.1,
-    hgrad=1.2,     # Smooth size transition
+    hgrad=1.2,  # Smooth size transition
     hausd=0.001,
-    ar=20,       # Detect more ridges
+    ar=20,  # Detect more ridges
 )
 ```
 
 ### For FEM Meshes
+
+<!-- codeblock-name: test_page -->
 
 ```python
 opts = Mmg3DOptions(

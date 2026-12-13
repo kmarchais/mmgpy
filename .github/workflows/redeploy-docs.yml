@@ -43,7 +43,7 @@ jobs:
           ref: ${{ inputs.ref }}
           fetch-depth: 0
 
-      - uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           enable-cache: true
 
@@ -71,8 +71,8 @@ jobs:
       - name: Deploy with mike
         run: |
           if [[ "${{ inputs.set_latest }}" == "true" ]]; then
-            uv run mike deploy "${{ inputs.version }}" latest --update-aliases --push
-            uv run mike set-default latest --push
+            uv run --group docs mike deploy "${{ inputs.version }}" latest --update-aliases --push
+            uv run --group docs mike set-default latest --push
           else
-            uv run mike deploy "${{ inputs.version }}" --push
+            uv run --group docs mike deploy "${{ inputs.version }}" --push
           fi

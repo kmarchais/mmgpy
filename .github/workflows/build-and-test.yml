@@ -1,12 +1,11 @@
 name: Build and Test
 
 on:
-  push:
-    branches: [main]
-  pull_request: # Any pull request
-  workflow_dispatch: # Allow manual triggering of the workflow
-  schedule:
-    - cron: "0 0 * * *" # Run at midnight UTC every day
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
@@ -18,15 +17,18 @@ jobs:
           - windows-latest
           - macos-latest
         python-version:
-          - "3.10"
+          - "3.11"
           - "3.14"
 
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - uses: astral-sh/setup-uv@ae62891fec2bb8e7d6c99fc78c9fec3a63790f8d # v10.0.0
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
@@ -38,25 +40,11 @@ jobs:
       - run: uv sync --extra fem -v
       - run: uv run python -c "import mmgpy"
       - name: Run tests with coverage
-        run: uv run pytest --ignore=tests/examples_test.py --ignore=tests/docs_test.py --cov=src/mmgpy --cov-report=term-missing --cov-report=xml --junitxml=junit.xml -o junit_family=legacy
-
-      - name: Test documentation code blocks
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
-        env:
-          PYVISTA_OFF_SCREEN: "true"
-          MPLBACKEND: Agg
-        run: uv run pytest tests/docs_test.py -v
-
-      - name: Run examples
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
-        env:
-          MPLBACKEND: Agg
-          PYVISTA_OFF_SCREEN: "true"
-        run: uv run pytest tests/examples_test.py -v
+        run: uv run pytest --ignore=tests/examples_test.py --cov=src/mmgpy --cov-report=term-missing --cov-report=xml --junitxml=junit.xml -o junit_family=legacy
 
       - name: Upload coverage to Codecov
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: coverage.xml

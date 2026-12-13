@@ -8,14 +8,16 @@ mmgpy registers a Medit reader/writer plugin with PyVista on import, so `pv.read
 
 Use `pyvista.read` for everything. With `mmgpy` imported, the same call also reads MMG's native Medit format:
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import pyvista as pv
 import mmgpy  # noqa: F401  -- registers reader/writer + accessor
 
-mesh = pv.read("input.mesh")    # MMG native (via mmgpy's plugin)
-mesh = pv.read("input.meshb")   # MMG binary
-mesh = pv.read("input.vtu")     # VTK XML
-mesh = pv.read("input.stl")     # STL surface
+mesh = pv.read("input.mesh")  # MMG native (via mmgpy's plugin)
+mesh = pv.read("input.meshb")  # MMG binary
+mesh = pv.read("input.vtu")  # VTK XML
+mesh = pv.read("input.stl")  # STL surface
 ```
 
 The reader plugin auto-detects volumetric vs surface vs 2D meshes from the file's `Dimension` keyword and element population. A sibling `.sol` file (same stem, same directory) is auto-loaded into `point_data` / `cell_data`.
@@ -46,6 +48,8 @@ accessor.
 
 ### Usage
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import pyvista as pv
 import mmgpy  # noqa: F401  -- registers reader/writer + accessor
@@ -61,6 +65,8 @@ print(f"Kind: {mesh.mmg.kind}")  # MeshKind.TETRAHEDRAL, etc.
 ## From PyVista Primitives
 
 The accessor works on any `pv.UnstructuredGrid` or `pv.PolyData`, so you don't need an explicit conversion:
+
+<!-- codeblock-name: test_page -->
 
 ```python
 import pyvista as pv
@@ -83,6 +89,8 @@ remeshed_plane = plane.mmg.remesh(hsiz=0.1)
 
 Use PyVista's `save()`:
 
+<!-- codeblock-name: test_page -->
+
 ```python
 # MMG native (registered reader/writer)
 remeshed_volume.save("output.mesh")
@@ -99,6 +107,8 @@ Format is inferred from the file extension.
 
 ## Complete Example
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import pyvista as pv
 import mmgpy  # noqa: F401
@@ -109,9 +119,13 @@ print(f"Loaded {mesh.mmg.kind} mesh")
 remeshed = mesh.mmg.remesh(hmax=0.1)
 
 # Save to different formats
-remeshed.save("output.mesh")   # MMG native (fast)
-remeshed.save("output.vtk")    # For ParaView
-remeshed.save("output.vtu")    # VTK XML format
+remeshed.save("output.mesh")  # MMG native (fast)
+remeshed.save("output.vtk")  # For ParaView
+remeshed.save("output.vtu")  # VTK XML format
+
+reloaded = pv.read("output.mesh")
+assert reloaded.n_points == remeshed.n_points
+assert reloaded.n_cells == remeshed.n_cells
 
 # Or build from a PyVista primitive
 torus = pv.ParametricTorus()
@@ -122,6 +136,8 @@ remeshed_torus.save("torus.mesh")
 ## Generating a 2D Mesh from Boundary Edges
 
 `mmgpy.mmg2d.generate` triangulates a 2D domain described by a vertex+edge outline. Internally it drives the same `MMG2D_mmg2dmesh` entry point that the standalone executable uses when fed a `.mesh` file with no triangles.
+
+<!-- codeblock-name: test_page -->
 
 ```python
 import numpy as np
@@ -144,6 +160,15 @@ lines = np.column_stack([np.full(len(edges), 2), edges]).ravel()
 outline = pv.PolyData(verts_3d, lines=lines)
 mesh = outline.mmg.remesh(hmax=0.1)
 ```
+
+## Low-level conversion
+
+Most users can remesh PyVista datasets directly through the `.mmg` accessor.
+These functions provide access to the underlying MMG binding objects.
+
+::: mmgpy.from_pyvista
+
+::: mmgpy.to_pyvista
 
 ## Tips
 

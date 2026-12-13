@@ -31,7 +31,7 @@ import numpy as np
 import pyvista as pv
 from scipy.spatial import Delaunay
 
-import mmgpy  # noqa: F401  -- registers the .mmg accessor
+import mmgpy  # ruff: ignore[unused-import]  -- registers the .mmg accessor
 from mmgpy import polydata_from_2d_triangles
 
 
@@ -143,7 +143,13 @@ def main() -> None:
     )
     circle = pv.Spline(circle_points, 100)
 
-    pl = pv.Plotter(shape=(1, 2), window_size=(1400, 700))
+    pl = pv.Plotter(
+        shape=(1, 2),
+        border=True,
+        border_color="black",
+        border_width=2,
+        window_size=(1400, 700),
+    )
 
     pl.subplot(0, 0)
     pl.add_mesh(

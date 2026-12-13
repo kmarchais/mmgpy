@@ -2,7 +2,7 @@ schema_version: 1
 
 context:
   # Keep in sync with pyproject.toml [project] version
-  version: "0.17.0.dev0"
+  version: "0.19.0.dev0"
 
 package:
   name: mmgpy
@@ -13,6 +13,7 @@ source:
 
 build:
   number: 0
+  skip: match(python, "<3.11")
   script:
     - if: unix
       then: build.sh
@@ -32,14 +33,15 @@ requirements:
     - numpy
     - mmgsuite
   run:
-    - python
+    - python >=3.11
     - numpy >=2.0.2,<3
     - pyvista >=0.48,<1
+    # PyVista 0.49 requires Cocoa on macOS; its conda metadata omits it.
+    - if: osx
+      then: pyobjc-framework-cocoa
     - rich >=13.0.0,<15
     - scipy >=1.11.0,<2
     - mmgsuite
-    - if: python < '3.11'
-      then: typing-extensions >=4.0.0,<5
 
 tests:
   - python:
