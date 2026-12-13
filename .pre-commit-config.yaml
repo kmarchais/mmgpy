@@ -4,6 +4,8 @@ repos:
     hooks:
       - id: check-added-large-files
         args: ["--maxkb=5000"]
+        # The Blender marketplace preview is a 12 MiB video.
+        exclude: ^docs/assets/blender/preview-video\.mp4$
       - id: check-case-conflict
       - id: check-merge-conflict
       - id: check-toml
