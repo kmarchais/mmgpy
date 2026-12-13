@@ -6,15 +6,19 @@ headless public API does not pull any of those heavy deps into
 ``sys.modules``. The heavy deps load only on first access to the lazy names
 exposed via the module's ``__getattr__``.
 
-Runs in a subprocess because ``tests/conftest.py`` imports pyvista at
+The import probes run in subprocesses because ``tests/conftest.py`` imports pyvista at
 collection time, so any in-process check would observe it already loaded.
 """
 
 from __future__ import annotations
 
+import builtins
 import subprocess
 import sys
 import textwrap
+from importlib import import_module
+
+import pytest
 
 HEADLESS_PROBE = textwrap.dedent(
     """
@@ -152,3 +156,38 @@ def test_missing_scipy_before_remeshing() -> None:
         """
     )
     subprocess.run([sys.executable, "-c", probe], check=True)
+
+
+@pytest.mark.parametrize(
+    ("module", "dependency", "extra"),
+    [
+        ("mmgpy._scipy", "scipy", "mmgpy[scipy]"),
+        ("mmgpy._reorder", "pyvista", "mmgpy[pyvista,scipy]"),
+    ],
+)
+@pytest.mark.parametrize("transitive", [False, True])
+def test_optional_import_diagnostics(
+    monkeypatch, module, dependency, extra, transitive
+):
+    """Only recommend an extra when the optional dependency itself is missing."""
+    original_import = builtins.__import__
+    missing = "missing_backend" if transitive else dependency
+    error = ModuleNotFoundError(f"No module named {missing!r}", name=missing)
+
+    def simulate_missing(name, *args, **kwargs):
+        if name == dependency:
+            raise error
+        return original_import(name, *args, **kwargs)
+
+    # Collection may already have imported these modules. Exercise a fresh import
+    # without changing the objects used by the rest of the test suite.
+    monkeypatch.delitem(sys.modules, module, raising=False)
+    monkeypatch.setattr(builtins, "__import__", simulate_missing)
+    with pytest.raises(ModuleNotFoundError) as caught:
+        import_module(module)
+    if transitive:
+        assert caught.value is error
+    else:
+        assert caught.value.name == dependency
+        assert extra in str(caught.value)
+        assert caught.value.__cause__ is error
