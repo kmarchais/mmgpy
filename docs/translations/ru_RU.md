@@ -33,7 +33,7 @@ Locale: `ru_RU`. Generated from `blender_mmgpy/translations.csv`. Edit the catal
 | Verbosity | <span lang="ru-RU">Подробность вывода</span> |
 | Visualization | <span lang="ru-RU">Визуализация</span> |
 | Mesh quality | <span lang="ru-RU">Качество сетки</span> |
-| (MMG in-radius ratio) | <span lang="ru-RU">(метрика MMG)</span> |
+| (MMG in-radius ratio) | <span lang="ru-RU">(отношение радиусов MMG)</span> |
 | Range | <span lang="ru-RU">Диапазон</span> |
 | Min | <span lang="ru-RU">Мин.</span> |
 | Max | <span lang="ru-RU">Макс.</span> |
@@ -151,7 +151,7 @@ Locale: `ru_RU`. Generated from `blender_mmgpy/translations.csv`. Edit the catal
 | Hide the original mesh after remeshing | <span lang="ru-RU">Скрыть исходную сетку после перестроения</span> |
 | Delete the original mesh after remeshing (cannot undo) | <span lang="ru-RU">Удалить исходную сетку после перестроения (без отмены)</span> |
 | Overlay the mesh wireframe on top of the shaded surface for the active object (toggles obj.show&#95;wire / show&#95;all&#95;edges) | <span lang="ru-RU">Наложить каркас на затенённую поверхность активного объекта (переключает obj.show&#95;wire / show&#95;all&#95;edges)</span> |
-| Compute MMG&#x27;s in-radius-ratio quality per triangle and apply a red-&gt;yellow-&gt;green material (red = poor, green = excellent). Requires an all-triangle mesh | <span lang="ru-RU">Вычислить качество каждого треугольника по метрике MMG и применить материал красный-&gt;жёлтый-&gt;зелёный (красный = низкое, зелёный = отличное). Требуется сетка только из треугольников</span> |
+| Compute MMG&#x27;s in-radius-ratio quality per triangle and apply a red-&gt;yellow-&gt;green material (red = poor, green = excellent). Requires an all-triangle mesh | <span lang="ru-RU">Вычислить качество каждого треугольника по отношению радиусов вписанных окружностей (MMG) и применить материал красный-&gt;жёлтый-&gt;зелёный (красный = низкое, зелёный = отличное). Требуется сетка только из треугольников</span> |
 | How to map quality values onto the red-&gt;yellow-&gt;green ramp | <span lang="ru-RU">Способ отображения качества на шкале красный-&gt;жёлтый-&gt;зелёный</span> |
 | Lower bound for the Custom colormap range (red end) | <span lang="ru-RU">Нижняя граница пользовательской цветовой шкалы (красный край)</span> |
 | Upper bound for the Custom colormap range (green end) | <span lang="ru-RU">Верхняя граница пользовательской цветовой шкалы (зелёный край)</span> |
