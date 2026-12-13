@@ -374,7 +374,7 @@ exclude = ["src/mmgpy/_progress.py", "src/mmgpy/interactive/**", "src/mmgpy/ui/*
 
 [tool.ty.rules]
 # Ignore unresolved imports for C++ extension module that isn't available at type-check time
-unresolved-import = "ignore"
+import-not-found = "ignore"
 
 [tool.cibuildwheel]
 build-frontend = "build[uv]"

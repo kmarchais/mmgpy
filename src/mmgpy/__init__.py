@@ -18,7 +18,7 @@ from ._logging import (
 
 # Version info
 try:
-    from . import _version  # type: ignore[attr-defined]
+    from . import _version
 
     __version__ = _version.__version__
 except ImportError:
