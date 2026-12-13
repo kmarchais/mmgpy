@@ -18,7 +18,8 @@ permissions:
 
 jobs:
   update:
-    runs-on: ubuntu-latest
+    # Keep the MMG toolchain and renderer aligned with the image baselines.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
