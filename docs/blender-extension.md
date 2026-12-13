@@ -1,7 +1,11 @@
 # Blender extension
 
+<video controls muted loop playsinline preload="none" width="100%" aria-label="MMGpy remeshing in Blender" poster="../assets/blender/featured-image.png">
+  <source src="assets/blender/preview-video.mp4" type="video/mp4">
+</video>
+
 mmgpy ships a Blender 4.2+ add-on that exposes the remeshing pipeline
-through Blender's UI — no scripting required. Under the hood it builds
+through Blender's UI, no scripting required. Under the hood it builds
 a [`pyvista.PolyData`][pyvista.PolyData] from the active mesh and runs
 `polydata.mmg.remesh(...)` against [PyVista's `.mmg` accessor][accessor],
 so every option that's available from Python is reachable from the
