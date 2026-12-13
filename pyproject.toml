@@ -19,7 +19,6 @@ dependencies = [
     "numpy>=2.1.0,<3",
     "patchelf>=0.17.2.4,<1; sys_platform == 'linux'",
     "rich>=13.0.0,<16",
-    "scipy>=1.13.0,<2",
 ]
 authors = [{ name = "Kevin Marchais", email = "kevinmarchais@gmail.com" }]
 license = { text = "MIT" }
@@ -37,14 +36,16 @@ classifiers = [
 # Optional dependencies for pip/uvx users (e.g., pip install mmgpy[ui])
 # Note: dependency-groups below are for local dev with uv sync --group <name>
 [project.optional-dependencies]
+scipy = ["scipy>=1.13.0,<2"]
 fem = [
+    "mmgpy[scipy]",
     "fedoo>=0.8.3,<2",
 ]
 pyvista = [
     "pyvista>=0.48,<1",
 ]
 ui = [
-    "mmgpy[pyvista]",
+    "mmgpy[pyvista,scipy]",
     "pywebview>=6.2.1,<7",
     "trame>=3.13.1,<5",
     "trame-vtk>=2.11.6,<3",
@@ -128,6 +129,7 @@ dev = [
     "ruff>=0.15.14",
     "pytest-codeblock>=0.5.10,<0.6",
     "pytest-pyvista>=0.3.3",
+    "scipy>=1.13.0,<2",
     "pyvista>=0.48,<1",
 ]
 docs = [

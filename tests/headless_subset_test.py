@@ -115,3 +115,40 @@ def test_headless_subset_does_not_import_heavy_deps() -> None:
         f"--- stderr ---\n{result.stderr}"
     )
     assert result.stdout.strip().endswith("OK"), result.stdout
+
+
+def test_missing_scipy_before_remeshing() -> None:
+    """Advanced operations explain the extra before changing the mesh."""
+    probe = textwrap.dedent(
+        """
+        import sys
+        import numpy as np
+        import pytest
+
+        sys.modules["scipy"] = None
+        import mmgpy
+        from mmgpy._mesh import Mesh
+
+        vertices = np.array([[0., 0.], [1., 0.], [1., 1.], [0., 1.]])
+        triangles = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.int32)
+        field = np.arange(4, dtype=np.float64)
+        mesh = Mesh(vertices, triangles)
+        mesh["temperature"] = field
+        for name in ("move_mesh", "transfer_fields", "ValidationReport",
+                     "repair", "reorder_cuthill_mckee"):
+            with pytest.raises(ModuleNotFoundError) as caught:
+                getattr(mmgpy, name)
+            assert caught.value.name == "scipy"
+            assert "mmgpy[scipy]" in str(caught.value)
+        with pytest.raises(ModuleNotFoundError) as caught:
+            mmgpy.metrics.compute_hessian(vertices, triangles, field)
+        assert "mmgpy[scipy]" in str(caught.value)
+        for options in ({"transfer_fields": True}, {"renum": 1}):
+            with pytest.raises(ModuleNotFoundError) as caught:
+                mesh.remesh(hmax=0.1, **options)
+            assert "mmgpy[scipy]" in str(caught.value)
+            np.testing.assert_array_equal(mesh.get_vertices(), vertices)
+            np.testing.assert_array_equal(mesh["temperature"], field)
+        """
+    )
+    subprocess.run([sys.executable, "-c", probe], check=True)

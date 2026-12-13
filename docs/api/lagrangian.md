@@ -17,7 +17,7 @@ This is useful for:
 - Fluid-structure interaction
 - Morphing between shapes
 
-`dataset.mmg.move()` applies the displacement and remeshes for every mesh kind (TET, 2D, surface) with no external dependency. For interior propagation it ships two solvers: a pure-Python Laplacian smoother (default) and an optional fedoo-backed linear elasticity solver, selectable via `propagation_method`.
+`dataset.mmg.move()` applies the displacement and remeshes for every mesh kind (TET, 2D, surface) using `mmgpy[pyvista,scipy]`. The default Laplacian smoother uses SciPy. For linear elasticity, install `mmgpy[pyvista,fem]` and select `propagation_method="elasticity"`.
 
 <!-- codeblock-name: test_page -->
 

@@ -1260,20 +1260,26 @@ dependencies = [
     { name = "numpy", version = "2.5.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "patchelf", marker = "sys_platform == 'linux'" },
     { name = "rich" },
-    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 
 [package.optional-dependencies]
 fem = [
     { name = "fedoo" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 pyvista = [
     { name = "pyvista" },
 ]
+scipy = [
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
 ui = [
     { name = "pyvista" },
     { name = "pywebview" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "trame" },
     { name = "trame-vtk" },
     { name = "trame-vuetify" },
@@ -1296,6 +1302,8 @@ dev = [
     { name = "pyvista" },
     { name = "ruff" },
     { name = "scikit-build-core" },
+    { name = "scipy", version = "1.17.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "ty" },
 ]
 docs = [
@@ -1314,18 +1322,19 @@ ui = [
 [package.metadata]
 requires-dist = [
     { name = "fedoo", marker = "extra == 'fem'", specifier = ">=0.8.3,<2" },
-    { name = "mmgpy", extras = ["pyvista"], marker = "extra == 'ui'" },
+    { name = "mmgpy", extras = ["pyvista", "scipy"], marker = "extra == 'ui'" },
+    { name = "mmgpy", extras = ["scipy"], marker = "extra == 'fem'" },
     { name = "numpy", specifier = ">=2.1.0,<3" },
     { name = "patchelf", marker = "sys_platform == 'linux'", specifier = ">=0.17.2.4,<1" },
     { name = "pyvista", marker = "extra == 'pyvista'", specifier = ">=0.48,<1" },
     { name = "pywebview", marker = "extra == 'ui'", specifier = ">=6.2.1,<7" },
     { name = "rich", specifier = ">=13.0.0,<16" },
-    { name = "scipy", specifier = ">=1.13.0,<2" },
+    { name = "scipy", marker = "extra == 'scipy'", specifier = ">=1.13.0,<2" },
     { name = "trame", marker = "extra == 'ui'", specifier = ">=3.13.1,<5" },
     { name = "trame-vtk", marker = "extra == 'ui'", specifier = ">=2.11.6,<3" },
     { name = "trame-vuetify", marker = "extra == 'ui'", specifier = ">=3.2.1,<4" },
 ]
-provides-extras = ["fem", "pyvista", "ui"]
+provides-extras = ["scipy", "fem", "pyvista", "ui"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1343,6 +1352,7 @@ dev = [
     { name = "pyvista", specifier = ">=0.48,<1" },
     { name = "ruff", specifier = ">=0.15.14" },
     { name = "scikit-build-core", specifier = ">=1.0.0" },
+    { name = "scipy", specifier = ">=1.13.0,<2" },
     { name = "ty", specifier = ">=0.0.39" },
 ]
 docs = [

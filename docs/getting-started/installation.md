@@ -38,7 +38,17 @@ Pre-built wheels are available for:
 | macOS    | arm64, x86_64   |
 | Linux    | x86_64, aarch64 |
 
-PyPI wheels bundle all native libraries (MMG, VTK), so no compiler or system packages are needed.
+PyPI wheels bundle MMG. Core remeshing and NumPy metric construction work without SciPy or PyVista.
+
+## Optional SciPy features
+
+Install `mmgpy[scipy]` for mesh motion, field transfer, validation, repair and Hessian recovery. To use these operations or Cuthill–McKee reordering on PyVista datasets, install both extras.
+
+```bash
+uv pip install "mmgpy[pyvista,scipy]"
+```
+
+The `ui` and `fem` extras already include SciPy. In a conda environment, use `conda install scipy`.
 
 ## Installing from conda-forge
 
@@ -65,7 +75,7 @@ pixi add mmgpy
 
 Use **PyPI** for the fastest, most portable setup. Use **conda-forge** when you already have a conda environment with VTK, PyVista, or other scientific packages.
 
-Lagrangian motion is available on every install channel via `mmgpy.move_mesh`. The default Laplacian propagator has no extra dependencies; the elasticity propagator requires the optional [`fedoo`](https://github.com/3MAH/fedoo) extra:
+The default Laplacian propagator uses SciPy. For elasticity propagation, install the FEM extra, which also includes [fedoo](https://github.com/3MAH/fedoo).
 
 ```bash
 uv pip install "mmgpy[fem]"

@@ -4,8 +4,8 @@ When you prescribe displacements on a subset of mesh vertices (e.g. a moving
 boundary, a deformable inclusion, an injection face) and need a smooth field
 on the rest of the mesh, mmgpy ships two propagators:
 
-- `propagate_displacement` — solves Laplace's equation on the mesh graph,
-  no extra dependency.
+- `propagate_displacement` — solves Laplace's equation on the mesh graph
+  using SciPy (`mmgpy[scipy]`).
 - `propagate_displacement_elasticity` — solves a linear elasticity problem
   on the mesh via the optional [`fedoo`](https://github.com/3MAH/fedoo) backend.
 
@@ -19,7 +19,7 @@ distances.
 
 | Scenario                                  | Recommended                               |
 | ----------------------------------------- | ----------------------------------------- |
-| Small displacements, smooth geometry      | Laplacian (cheap, no dependency)          |
+| Small displacements, smooth geometry      | Laplacian (SciPy)                         |
 | Cantilevers, brackets, levers             | Elasticity (captures bending)             |
 | Sharp re-entrant corners under load       | Elasticity (correct stress concentration) |
 | Large deformations near element inversion | Elasticity (resists inversion better)     |

@@ -11,10 +11,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
-import pyvista as pv
-from scipy.sparse import csgraph, csr_matrix
 
+from mmgpy._scipy import csgraph, csr_matrix
 from mmgpy._topology import MIN_VERTICES_FOR_EDGE, vertex_adjacency
+
+try:
+    import pyvista as pv
+except ModuleNotFoundError as exc:
+    if exc.name != "pyvista":
+        raise
+    msg = 'For reordering, run pip install "mmgpy[pyvista,scipy]".'
+    raise ModuleNotFoundError(msg, name="pyvista") from exc
 
 if TYPE_CHECKING:
     from numpy.typing import NDArray

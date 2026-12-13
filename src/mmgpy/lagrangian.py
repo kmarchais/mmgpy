@@ -20,9 +20,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
-from scipy import sparse
-from scipy.sparse.linalg import spsolve
 
+from mmgpy._scipy import sparse, spsolve
 from mmgpy._topology import vertex_adjacency
 
 if TYPE_CHECKING:
