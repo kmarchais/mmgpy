@@ -2302,8 +2302,8 @@
 boundary, a deformable inclusion, an injection face) and need a smooth field
 on the rest of the mesh, mmgpy ships two propagators:</p>
 <ul>
-<li><code>propagate_displacement</code> — solves Laplace's equation on the mesh graph,
-  no extra dependency.</li>
+<li><code>propagate_displacement</code> — solves Laplace's equation on the mesh graph
+  using SciPy (<code>mmgpy[scipy]</code>).</li>
 <li><code>propagate_displacement_elasticity</code> — solves a linear elasticity problem
   on the mesh via the optional <a href="https://github.com/3MAH/fedoo"><code>fedoo</code></a> backend.</li>
 </ul>
@@ -2323,7 +2323,7 @@ distances.</p>
 <tbody>
 <tr>
 <td>Small displacements, smooth geometry</td>
-<td>Laplacian (cheap, no dependency)</td>
+<td>Laplacian (SciPy)</td>
 </tr>
 <tr>
 <td>Cantilevers, brackets, levers</td>
