@@ -66,6 +66,8 @@ repos:
     hooks:
       - id: codespell
         files: ^.*\.(py|rst|md)$
+        # Generated translations contain valid words outside the English dictionary.
+        exclude: ^docs/translations/(?!index\.md$)
 
   - repo: https://github.com/astral-sh/ty-pre-commit
     rev: "v0.0.93"
@@ -104,4 +106,6 @@ repos:
     rev: "v0.25"
     hooks:
       - id: validate-pyproject
-        additional_dependencies: ["validate-pyproject-schema-store[all]"]
+        # Match the named lint rules supported by the pinned Ruff release.
+        additional_dependencies:
+          ["validate-pyproject-schema-store[all]==2026.11.27"]
