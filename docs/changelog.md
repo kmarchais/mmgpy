@@ -1,5 +1,5 @@
 ---
-icon: lucide/history
+icon: material/history
 ---
 
 # Changelog
@@ -11,11 +11,15 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Native MMG parameter-file support through `parameter_file=` on file,
+  in-memory, level-set, and PyVista remeshing APIs for MMG3D, MMG2D, and MMGS.
+  Explicit Python options are applied after file settings and take precedence.
 - `mmgpy.mmg2d.generate(boundary_vertices, boundary_edges, ...)` triangulates a 2D domain from a vertex+edge outline via MMG2D's mesh-generation path. The `.mmg` accessor auto-routes line-only `pv.PolyData` through the same path so `outline.mmg.remesh(hmax=...)` produces a triangulation directly.
 - Promoted six high-value MMG flags to typed fields on the options dataclasses: `nreg` and `anisosize` on all three (`Mmg3DOptions`, `Mmg2DOptions`, `MmgSOptions`); `opnbdy` and `nofem` on `Mmg3DOptions` / `Mmg2DOptions`; `optim_les` on `Mmg3DOptions` (forwarded as `optimLES`); `keep_ref` on `MmgSOptions` (forwarded as `keepRef`). Niche options (`octree`, `numsubdomain`, `isoref`, `nosizreq`, `xreg`, `xreg_val`, `rmc`, `3dmedit`) remain as `**kwargs` on `remesh(...)`.
 
 ### Removed
 
+- Python 3.10 support. Python 3.11 is now the minimum supported version.
 - `mmg2d`, `mmg3d`, `mmgs` CLI commands — use the unified `mmg` command instead
 - `mmgpy.Mesh` and `mmgpy.MeshCheckpoint` from the public API (deprecated in 0.12). Use the `.mmg` PyVista accessor on a `pv.UnstructuredGrid` / `pv.PolyData` instead.
 - `Mesh.checkpoint()` (deprecated in 0.12). Snapshot a dataset with `snap = dataset.copy()` and reassign on success.

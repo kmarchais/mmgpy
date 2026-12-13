@@ -17,6 +17,15 @@ N-panel.
       (numpy, pyvista, scipy, vtk, matplotlib, …). No separate `pip
       install` is needed inside Blender's Python.
 
+## Marketplace pulse
+
+<div
+  id="blender-extension-stats"
+  class="mmgpy-extension-stats"
+>
+  <p class="mmgpy-empty-state">Loading Blender Extensions stats...</p>
+</div>
+
 ## Install
 
 ### Option 1 — extensions.blender.org (recommended once published)
@@ -105,10 +114,12 @@ entry on the `.mmg.remesh` call.
 
 Behind the scenes each constraint maps to
 
+<!-- codeblock-name: test_page -->
+
 ```python
-{"shape": "sphere",  "center": [...], "radius": ..., "size": ...}
+{"shape": "sphere", "center": [...], "radius": ..., "size": ...}
 # or
-{"shape": "box",     "bounds":  [...],                 "size": ...}
+{"shape": "box", "bounds": [...], "size": ...}
 ```
 
 in the `local_sizing=[...]` kwarg.
@@ -169,8 +180,6 @@ against an unreleased mmgpy version, the canonical pipeline lives in
 [workflow]: https://github.com/kmarchais/mmgpy/blob/main/.github/workflows/build-blender-extension.yml
 
 In short:
-
-<!-- pytest-codeblocks:skip -->
 
 ```bash
 # 1. Build the mmgpy wheel into ./blender_mmgpy/wheels

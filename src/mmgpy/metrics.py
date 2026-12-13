@@ -675,7 +675,10 @@ def compute_hessian(
 
     # `_topology` depends on scipy.sparse; import it lazily so the rest of
     # this module (pure numpy) stays usable on the slim install.
-    from mmgpy._topology import two_ring_patches, vertex_adjacency  # noqa: PLC0415
+    from mmgpy._topology import (  # ruff: ignore[import-outside-top-level]
+        two_ring_patches,
+        vertex_adjacency,
+    )
 
     # Quadratic fit has 5 monomials in 2D and 9 in 3D. The 1-ring around a
     # boundary vertex on a structured grid often spans only 2 distinct values
@@ -736,7 +739,7 @@ def _solve_hessian_2d(
     x, y = coords_n[:, 0], coords_n[:, 1]
     basis = np.column_stack([x, y, 0.5 * x * x, x * y, 0.5 * y * y])
     coeffs, _, _, _ = np.linalg.lstsq(basis, vals, rcond=None)
-    return coeffs[2:5]
+    return np.asarray(coeffs[2:5], dtype=np.float64)
 
 
 def _solve_hessian_3d(
@@ -758,4 +761,4 @@ def _solve_hessian_3d(
         [x, y, z, 0.5 * x * x, x * y, x * z, 0.5 * y * y, y * z, 0.5 * z * z],
     )
     coeffs, _, _, _ = np.linalg.lstsq(basis, vals, rcond=None)
-    return coeffs[3:9]
+    return np.asarray(coeffs[3:9], dtype=np.float64)

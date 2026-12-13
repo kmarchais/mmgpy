@@ -77,8 +77,8 @@ For headless / server / CI use, the slim install (`pip install mmgpy`, no pyvist
 import numpy as np
 from mmgpy import MmgMeshS
 
-mesh = MmgMeshS(vertices, triangles)        # numpy arrays, shape (Nv, 3) and (Nt, 3)
-mesh["metric"] = sizing_array               # optional: per-vertex isotropic size
+mesh = MmgMeshS(vertices, triangles)  # numpy arrays, shape (Nv, 3) and (Nt, 3)
+mesh["metric"] = sizing_array  # optional: per-vertex isotropic size
 mesh.remesh(hmin=0.01, hmax=0.1, hausd=0.005)
 
 verts_out = mesh.get_vertices()
@@ -86,19 +86,6 @@ tris_out = mesh.get_triangles()
 ```
 
 `MmgMesh2D` (planar triangular) and `MmgMesh3D` (tetrahedral) follow the same pattern. File-based round trips are also available without pyvista via `mmgpy.mmg2d.remesh(in_path, out_path, options={...})` and its `mmg3d` / `mmgs` siblings.
-
-### Features that need SciPy
-
-A few helpers reach for `scipy` (sparse adjacency, KD-trees, sparse linear solves) and are not installed by `pip install mmgpy`. `pip install scipy` separately to unlock them:
-
-- `mmgpy.move_mesh`, `mmgpy.propagate_displacement`, `mmgpy.detect_boundary_vertices` (lagrangian motion)
-- `mmgpy.transfer_fields`, `mmgpy.interpolate_field` (field transfer between meshes)
-- `mmgpy.repair` (duplicate-vertex repair via KD-tree)
-- `mmgpy.ValidationReport` and the rest of `mmgpy.IssueSeverity` / `QualityStats` / `ValidationError` / `ValidationIssue`
-- `mmgpy.reorder_cuthill_mckee`
-- `mmgpy.metrics.compute_hessian` (least-squares Hessian recovery from a scalar field)
-
-`import mmgpy` still works without scipy; access raises `ImportError` only when you reach one of these names. The rest of `mmgpy.metrics` (`create_isotropic_metric`, `create_anisotropic_metric`, tensor conversions, validation, intersection) is pure numpy and works on the slim install.
 
 ### Using uv for project management
 
@@ -168,10 +155,20 @@ remeshed = mesh.mmg.remesh(
     local_sizing=[
         {"shape": "sphere", "center": [0.5, 0.5, 0.5], "radius": 0.2, "size": 0.01},
         {"shape": "box", "bounds": [[0, 0, 0], [0.3, 0.3, 0.3]], "size": 0.02},
-        {"shape": "cylinder", "point1": [0, 0, 0], "point2": [0, 0, 1],
-         "radius": 0.1, "size": 0.01},
-        {"shape": "from_point", "point": [0.5, 0.5, 0.5],
-         "near_size": 0.01, "far_size": 0.1, "influence_radius": 0.3},
+        {
+            "shape": "cylinder",
+            "point1": [0, 0, 0],
+            "point2": [0, 0, 1],
+            "radius": 0.1,
+            "size": 0.01,
+        },
+        {
+            "shape": "from_point",
+            "point": [0.5, 0.5, 0.5],
+            "near_size": 0.01,
+            "far_size": 0.1,
+            "influence_radius": 0.3,
+        },
     ],
 )
 ```
@@ -209,7 +206,10 @@ from mmgpy.metrics import compute_hessian, create_metric_from_hessian
 
 hessian = compute_hessian(vertices, triangles, field)
 mesh.point_data["metric"] = create_metric_from_hessian(
-    hessian, target_error=5e-3, hmin=3e-3, hmax=8e-2,
+    hessian,
+    target_error=5e-3,
+    hmin=3e-3,
+    hmax=8e-2,
 )
 remeshed = mesh.mmg.remesh(hgrad=2.0)
 ```
@@ -219,9 +219,7 @@ remeshed = mesh.mmg.remesh(hgrad=2.0)
 ```python
 import numpy as np
 
-levelset = (
-    np.linalg.norm(mesh.points - [0.5, 0.5, 0.5], axis=1) - 0.3
-).reshape(-1, 1)
+levelset = (np.linalg.norm(mesh.points - [0.5, 0.5, 0.5], axis=1) - 0.3).reshape(-1, 1)
 
 discretized = mesh.mmg.remesh_levelset(levelset)
 ```
@@ -300,10 +298,10 @@ The `_O3` suffix variants (`mmg3d_O3`, etc.) are also available for compatibilit
 
 **[kmarchais.github.io/mmgpy](https://kmarchais.github.io/mmgpy)**
 
-- [Quick Start](https://kmarchais.github.io/mmgpy/getting-started/quickstart/)
-- [Tutorials](https://kmarchais.github.io/mmgpy/tutorials/basic-remeshing/)
-- [API Reference](https://kmarchais.github.io/mmgpy/api/)
-- [Examples](https://kmarchais.github.io/mmgpy/examples/)
+- [Quick Start](https://kmarchais.github.io/mmgpy/latest/getting-started/quickstart/)
+- [Tutorials](https://kmarchais.github.io/mmgpy/latest/tutorials/basic-remeshing/)
+- [API Reference](https://kmarchais.github.io/mmgpy/latest/api/)
+- [Examples](https://kmarchais.github.io/mmgpy/latest/examples/)
 
 ## Contributing
 

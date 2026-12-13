@@ -1,10 +1,11 @@
 name: Conda Build
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_call:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   conda-build:
@@ -16,15 +17,16 @@ jobs:
           - windows-latest
           - macos-latest
         python-version:
-          - "3.10"
+          - "3.11"
           - "3.14"
 
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set stdlib variant
         id: stdlib
@@ -39,7 +41,7 @@ jobs:
           fi
 
       - name: Build conda package
-        uses: prefix-dev/rattler-build-action@v0.2.36
+        uses: prefix-dev/rattler-build-action@1ca5f45832f419a46d1326ccc5861d7e14d67c44 # v0.2.39
         with:
           recipe-path: conda/recipe.yaml
           artifact-name: conda-package-${{ matrix.os }}-py${{ matrix.python-version }}

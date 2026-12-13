@@ -129,8 +129,8 @@ def _is_interactive_terminal() -> bool:  # pragma: no cover
         a TTY; ``True`` otherwise.
 
     """
-    import os  # noqa: PLC0415
-    import sys  # noqa: PLC0415
+    import os  # ruff: ignore[import-outside-top-level]
+    import sys  # ruff: ignore[import-outside-top-level]
 
     # Check for common CI environment variables
     ci_vars = ("CI", "GITHUB_ACTIONS", "GITLAB_CI", "TRAVIS", "CIRCLECI", "JENKINS_URL")
@@ -162,7 +162,7 @@ def _resolve_progress_callback(
         it must be used as a context manager to manage the Rich display.
 
     """
-    from mmgpy._progress import RichProgressReporter  # noqa: PLC0415
+    from mmgpy._progress import RichProgressReporter  # ruff: ignore[import-outside-top-level]
 
     if progress is True:
         # Only show progress bar in interactive terminals
@@ -184,7 +184,7 @@ def _dict_to_remesh_result(stats: dict[str, Any]) -> RemeshResult:
         Dataclass populated from the C++ stats dict.
 
     """
-    from mmgpy._result import RemeshResult as _RemeshResult  # noqa: PLC0415
+    from mmgpy._result import RemeshResult as _RemeshResult  # ruff: ignore[import-outside-top-level]
 
     return _RemeshResult(
         vertices_before=stats["vertices_before"],
@@ -658,10 +658,34 @@ def _normalize_ls_base_references(references: Sequence[int]) -> list[int]:
     for i, raw in enumerate(references):
         try:
             normalized.append(int(raw))
-        except (TypeError, ValueError) as exc:  # noqa: PERF203
+        except (TypeError, ValueError) as exc:
             msg = f"references[{i}] is not an integer: {raw!r}"
             raise ValueError(msg) from exc
     return normalized
+
+
+class _MeshState(NamedTuple):
+    """Internal state used to construct a mesh around an existing implementation."""
+
+    impl: MmgMesh3D | MmgMesh2D | MmgMeshS
+    kind: MeshKind
+    lazy_source: _LazyFieldSource | None
+
+
+def _mesh_from_impl(
+    impl: MmgMesh3D | MmgMesh2D | MmgMeshS,
+    kind: MeshKind,
+    lazy_source: _LazyFieldSource | None = None,
+) -> Mesh:
+    """Create an internal mesh around an existing implementation.
+
+    Returns
+    -------
+    Mesh
+        A mesh containing the supplied implementation and deferred fields.
+
+    """
+    return Mesh(_MeshState(impl, kind, lazy_source))
 
 
 class Mesh:
@@ -724,7 +748,14 @@ class Mesh:
 
     def __init__(
         self,
-        source: NDArray[np.floating] | str | Path | pv.UnstructuredGrid | pv.PolyData,
+        source: (
+            NDArray[np.floating]
+            | str
+            | Path
+            | pv.UnstructuredGrid
+            | pv.PolyData
+            | _MeshState
+        ),
         cells: NDArray[np.integer] | None = None,
         refs: NDArray[np.integer] | None = None,
         edges: NDArray[np.integer] | None = None,
@@ -742,12 +773,18 @@ class Mesh:
 
         """
         # Import here to avoid circular imports
-        from mmgpy._io import _read_mesh_internal as _read_mesh  # noqa: PLC0415
+        from mmgpy._io import _read_mesh_internal as _read_mesh  # ruff: ignore[import-outside-top-level]
 
         self._sizing_constraints = []
         self._user_fields = {}
         self._metric_is_tensor = False
         self._lazy_source = None
+
+        if isinstance(source, _MeshState):
+            self._impl = source.impl
+            self._kind = source.kind
+            self._lazy_source = source.lazy_source
+            return
 
         array_only_kwargs_provided = (
             refs is not None or edges is not None or edge_refs is not None
@@ -762,9 +799,9 @@ class Mesh:
                 )
                 raise ValueError(msg)
             result = _read_mesh(source)
-            self._impl = result._impl  # noqa: SLF001
-            self._kind = result._kind  # noqa: SLF001
-            self._lazy_source = result._lazy_source  # noqa: SLF001
+            self._impl = result._impl  # ruff: ignore[private-member-access]
+            self._kind = result._kind  # ruff: ignore[private-member-access]
+            self._lazy_source = result._lazy_source  # ruff: ignore[private-member-access]
             return
 
         # Handle file paths
@@ -776,9 +813,9 @@ class Mesh:
                 )
                 raise ValueError(msg)
             result = _read_mesh(source)
-            self._impl = result._impl  # noqa: SLF001
-            self._kind = result._kind  # noqa: SLF001
-            self._lazy_source = result._lazy_source  # noqa: SLF001
+            self._impl = result._impl  # ruff: ignore[private-member-access]
+            self._kind = result._kind  # ruff: ignore[private-member-access]
+            self._lazy_source = result._lazy_source  # ruff: ignore[private-member-access]
             return
 
         # Handle vertices + cells
@@ -806,39 +843,6 @@ class Mesh:
             refs=cell_refs,
             edges=_build_edge_data(edges_arr, e_refs),
         )
-
-    @classmethod
-    def _from_impl(
-        cls,
-        impl: MmgMesh3D | MmgMesh2D | MmgMeshS,
-        kind: MeshKind,
-        lazy_source: _LazyFieldSource | None = None,
-    ) -> Mesh:
-        """Create a Mesh from an existing implementation (internal use).
-
-        Parameters
-        ----------
-        impl : MmgMesh3D | MmgMesh2D | MmgMeshS
-            The underlying mesh implementation.
-        kind : MeshKind
-            The mesh kind.
-        lazy_source : _LazyFieldSource, optional
-            Deferred point data from the original file.
-
-        Returns
-        -------
-        Mesh
-            A new Mesh wrapping the implementation.
-
-        """
-        mesh = object.__new__(cls)
-        mesh._impl = impl  # noqa: SLF001
-        mesh._kind = kind  # noqa: SLF001
-        mesh._lazy_source = lazy_source  # noqa: SLF001
-        mesh._sizing_constraints = []  # noqa: SLF001
-        mesh._user_fields = {}  # noqa: SLF001
-        mesh._metric_is_tensor = False  # noqa: SLF001
-        return mesh
 
     @classmethod
     def _from_arrays(
@@ -875,11 +879,11 @@ class Mesh:
             refs=cell_refs,
             edges=_build_edge_data(edges_arr, e_refs),
         )
-        return cls._from_impl(impl, kind)
+        return _mesh_from_impl(impl, kind)
 
     @property
     def _impl_unwrap(self) -> MmgMesh3D | MmgMesh2D | MmgMeshS:
-        """Get the underlying C++ mesh implementation.
+        """The underlying C++ mesh implementation.
 
         This is intended for internal use by other mmgpy modules
         (e.g., lagrangian) that need the raw binding object.
@@ -888,7 +892,7 @@ class Mesh:
 
     @property
     def kind(self) -> MeshKind:
-        """Get the mesh kind.
+        """The mesh kind.
 
         Returns
         -------
@@ -1403,7 +1407,7 @@ class Mesh:
         self._user_fields[name] = values
         # Explicit set overrides any lazy field with the same name
         if self._lazy_source is not None and self._lazy_source.has_field(name):
-            self._lazy_source._point_data.pop(name, None)  # noqa: SLF001
+            self._lazy_source._point_data.pop(name, None)  # ruff: ignore[private-member-access]
 
     def get_user_field(self, name: str) -> NDArray[np.float64]:
         """Get a user-defined field.
@@ -1778,7 +1782,7 @@ class Mesh:
             Output file path. Format determined by extension.
 
         """
-        from mmgpy._remesh import NATIVE_MESH_EXTENSIONS  # noqa: PLC0415
+        from mmgpy._remesh import NATIVE_MESH_EXTENSIONS  # ruff: ignore[import-outside-top-level]
 
         path = Path(filename)
         if path.suffix.lower() in NATIVE_MESH_EXTENSIONS:
@@ -1815,7 +1819,7 @@ class Mesh:
             preparing the mesh for ``iso=1`` remeshing.
 
         """
-        from mmgpy._remesh import _load_sol  # noqa: PLC0415
+        from mmgpy._remesh import _load_sol  # ruff: ignore[import-outside-top-level]
 
         _load_sol(self, filename, channel=channel)
 
@@ -1831,7 +1835,7 @@ class Mesh:
             Output path for the .sol or .solb file.
 
         """
-        from mmgpy._remesh import _save_sol  # noqa: PLC0415
+        from mmgpy._remesh import _save_sol  # ruff: ignore[import-outside-top-level]
 
         _save_sol(self, filename)
 
@@ -1873,7 +1877,7 @@ class Mesh:
             ``(N, dim*(dim+1)/2)``.
 
         """
-        from pathlib import Path as _Path  # noqa: PLC0415
+        from pathlib import Path as _Path  # ruff: ignore[import-outside-top-level]
 
         if _Path(filename).suffix.lower() == ".solb":
             msg = (
@@ -1929,9 +1933,9 @@ class Mesh:
             a scalar / vector / tensor layout for the mesh dimension.
 
         """
-        from pathlib import Path as _Path  # noqa: PLC0415
+        from pathlib import Path as _Path  # ruff: ignore[import-outside-top-level]
 
-        from mmgpy._sol import infer_sol_type  # noqa: PLC0415
+        from mmgpy._sol import infer_sol_type  # ruff: ignore[import-outside-top-level]
 
         if _Path(filename).suffix.lower() == ".solb":
             msg = (
@@ -2017,7 +2021,7 @@ class Mesh:
         interpolation: str,
     ) -> None:
         """Execute field transfer after remeshing."""
-        from mmgpy._transfer import transfer_fields as _transfer  # noqa: PLC0415
+        from mmgpy._transfer import transfer_fields as _transfer  # ruff: ignore[import-outside-top-level]
 
         new_vertices = self._impl.get_vertices()
         self._user_fields = _transfer(
@@ -2028,7 +2032,45 @@ class Mesh:
             method=interpolation,
         )
 
-    def remesh(  # noqa: C901, PLR0912, PLR0915
+    def _load_remesh_input_solution(
+        self,
+        input_sol: str | Path | NDArray[np.float64] | None,
+    ) -> None:
+        """Load file-based or array-based solution data before remeshing."""
+        if input_sol is None:
+            return
+        if isinstance(input_sol, str | Path):
+            self.load_sol(input_sol)
+            return
+
+        metric = np.asarray(input_sol, dtype=np.float64)
+        if metric.ndim == 1:
+            metric = metric.reshape(-1, 1)
+        self["metric"] = metric
+
+    def _update_fields_after_remesh(
+        self,
+        fields_to_transfer: dict[str, NDArray[np.float64]],
+        old_vertices: NDArray[np.float64] | None,
+        old_elements: NDArray[np.int32] | None,
+        interpolation: str,
+    ) -> None:
+        """Transfer captured fields or discard fields invalidated by remeshing."""
+        if fields_to_transfer and old_vertices is not None and old_elements is not None:
+            self._execute_field_transfer(
+                fields_to_transfer,
+                old_vertices,
+                old_elements,
+                interpolation,
+            )
+            return
+
+        self._user_fields.clear()
+        if self._lazy_source is not None:
+            self._lazy_source.invalidate()
+            self._lazy_source = None
+
+    def remesh(
         self,
         options: Mmg3DOptions | Mmg2DOptions | MmgSOptions | None = None,
         *,
@@ -2036,7 +2078,7 @@ class Mesh:
         progress: ProgressParam = True,
         transfer_fields: FieldTransferParam = False,
         interpolation: str = "linear",
-        **kwargs: Any,  # noqa: ANN401
+        **kwargs: Any,  # ruff: ignore[any-type]
     ) -> RemeshResult:
         """Remesh the mesh in-place.
 
@@ -2048,6 +2090,10 @@ class Mesh:
             Solution data for adaptive remeshing.  Can be a path to a
             Medit .sol file, or a numpy array (scalar metric, Nx3/Nx6
             anisotropic tensor, or Nx2/Nx3 displacement vector).
+        parameter_file : str or Path, optional
+            Native MMG local-parameter file (``.mmg3d``, ``.mmg2d``, or
+            ``.mmgs``). Explicit Python options are applied afterward and
+            therefore take precedence.
         progress : bool | Callable[[ProgressEvent], bool] | None, default=True
             Progress reporting option:
             - True: Show Rich progress bar (default)
@@ -2111,22 +2157,15 @@ class Mesh:
         >>> mesh.remesh(hmax=0.1, progress=my_callback)
 
         """
-        from mmgpy._options import (  # noqa: PLC0415
+        from mmgpy._options import (  # ruff: ignore[import-outside-top-level]
             Mmg2DOptions,
             Mmg3DOptions,
             MmgSOptions,
         )
-        from mmgpy._progress import CancellationError, _emit_event  # noqa: PLC0415
+        from mmgpy._progress import CancellationError, _emit_event  # ruff: ignore[import-outside-top-level]
 
-        # Load solution data if provided
-        if input_sol is not None:
-            if isinstance(input_sol, str | Path):
-                self.load_sol(input_sol)
-            else:
-                arr = np.asarray(input_sol, dtype=np.float64)
-                if arr.ndim == 1:
-                    arr = arr.reshape(-1, 1)
-                self["metric"] = arr
+        parameter_file = kwargs.pop("parameter_file", None)
+        self._load_remesh_input_solution(input_sol)
 
         # Validate interpolation method
         valid_methods = ("linear", "nearest")
@@ -2137,7 +2176,6 @@ class Mesh:
             )
             raise ValueError(msg)
 
-        # Validate and convert options object
         if options is not None:
             if kwargs:
                 msg = (
@@ -2146,7 +2184,6 @@ class Mesh:
                 )
                 raise TypeError(msg)
 
-            # Validate options type matches mesh type
             options_type_map = {
                 MeshKind.TETRAHEDRAL: Mmg3DOptions,
                 MeshKind.TRIANGULAR_2D: Mmg2DOptions,
@@ -2191,30 +2228,21 @@ class Mesh:
                 raise CancellationError(phase="remesh")
 
             # Call raw C++ method and convert result
-            stats = self._impl.remesh(**kwargs)
+            stats = self._impl.remesh(
+                parameter_file=parameter_file,
+                **kwargs,
+            )
             final_vertices = len(self._impl.get_vertices())
 
-            # Transfer fields to new mesh if captured, otherwise clear stale fields
-            if (
-                fields_to_transfer
-                and old_vertices is not None
-                and old_elements is not None
-            ):
-                self._execute_field_transfer(
-                    fields_to_transfer,
-                    old_vertices,
-                    old_elements,
-                    interpolation,
-                )
-            else:
-                # Clear user fields as they have incorrect vertex count after remeshing
-                self._user_fields.clear()
-                if self._lazy_source is not None:
-                    self._lazy_source.invalidate()
-                    self._lazy_source = None
+            self._update_fields_after_remesh(
+                fields_to_transfer,
+                old_vertices,
+                old_elements,
+                interpolation,
+            )
 
             if do_rcm:
-                from mmgpy._reorder import _apply_rcm_to_mesh  # noqa: PLC0415
+                from mmgpy._reorder import _apply_rcm_to_mesh  # ruff: ignore[import-outside-top-level]
 
                 _apply_rcm_to_mesh(self)
 
@@ -2236,8 +2264,10 @@ class Mesh:
         self,
         levelset: NDArray[np.float64],
         *,
+        surface_only: bool = False,
+        parameter_file: str | Path | None = None,
         progress: ProgressParam = True,
-        **kwargs: Any,  # noqa: ANN401
+        **kwargs: Any,  # ruff: ignore[any-type]
     ) -> RemeshResult:
         """Remesh with level-set discretization.
 
@@ -2245,6 +2275,13 @@ class Mesh:
         ----------
         levelset : ndarray
             Level-set field for each vertex.
+        surface_only : bool, default=False
+            If ``True``, split only the mesh boundary at the isovalue,
+            corresponding to MMG's ``-lssurf`` / ``*_IPARAM_isosurf`` mode.
+            The default ``False`` preserves full-domain level-set splitting.
+        parameter_file : str or Path, optional
+            Native MMG local-parameter file. Explicit Python options take
+            precedence over settings loaded from the file.
         progress : bool | Callable[[ProgressEvent], bool] | None, default=True
             Progress reporting option:
             - True: Show Rich progress bar (default)
@@ -2265,7 +2302,7 @@ class Mesh:
             If the progress callback returns False to cancel the operation.
 
         """
-        from mmgpy._progress import CancellationError, _emit_event  # noqa: PLC0415
+        from mmgpy._progress import CancellationError, _emit_event  # ruff: ignore[import-outside-top-level]
 
         do_rcm = _pop_renum_redirect(kwargs)
 
@@ -2291,11 +2328,16 @@ class Mesh:
             ):
                 raise CancellationError(phase="remesh")
 
-            stats = self._impl.remesh_levelset(levelset, **kwargs)  # type: ignore[arg-type]
+            stats = self._impl.remesh_levelset(  # type: ignore[arg-type]
+                levelset,
+                surface_only=surface_only,
+                parameter_file=parameter_file,
+                **kwargs,
+            )
             final_vertices = len(self._impl.get_vertices())
 
             if do_rcm:
-                from mmgpy._reorder import _apply_rcm_to_mesh  # noqa: PLC0415
+                from mmgpy._reorder import _apply_rcm_to_mesh  # ruff: ignore[import-outside-top-level]
 
                 _apply_rcm_to_mesh(self)
 
@@ -2446,7 +2488,7 @@ class Mesh:
             Target edge size within the sphere.
 
         """
-        from mmgpy.sizing import SphereSize  # noqa: PLC0415
+        from mmgpy.sizing import SphereSize  # ruff: ignore[import-outside-top-level]
 
         center_arr = np.asarray(center, dtype=np.float64)
         self._sizing_constraints.append(SphereSize(center_arr, radius, size))
@@ -2466,7 +2508,7 @@ class Mesh:
             Target edge size within the box.
 
         """
-        from mmgpy.sizing import BoxSize  # noqa: PLC0415
+        from mmgpy.sizing import BoxSize  # ruff: ignore[import-outside-top-level]
 
         bounds_arr = np.asarray(bounds, dtype=np.float64)
         self._sizing_constraints.append(BoxSize(bounds_arr, size))
@@ -2503,7 +2545,7 @@ class Mesh:
             msg = "set_size_cylinder() is not available for TRIANGULAR_2D meshes"
             raise TypeError(msg)
 
-        from mmgpy.sizing import CylinderSize  # noqa: PLC0415
+        from mmgpy.sizing import CylinderSize  # ruff: ignore[import-outside-top-level]
 
         point1_arr = np.asarray(point1, dtype=np.float64)
         point2_arr = np.asarray(point2, dtype=np.float64)
@@ -2532,7 +2574,7 @@ class Mesh:
             Radius of influence.
 
         """
-        from mmgpy.sizing import PointSize  # noqa: PLC0415
+        from mmgpy.sizing import PointSize  # ruff: ignore[import-outside-top-level]
 
         point_arr = np.asarray(point, dtype=np.float64)
         self._sizing_constraints.append(
@@ -2567,7 +2609,7 @@ class Mesh:
         if not self._sizing_constraints:
             return
 
-        from mmgpy.sizing import apply_sizing_constraints  # noqa: PLC0415
+        from mmgpy.sizing import apply_sizing_constraints  # ruff: ignore[import-outside-top-level]
 
         # apply_sizing_constraints expects a mesh object and sets the field directly
         apply_sizing_constraints(self._impl, self._sizing_constraints)
@@ -2678,6 +2720,7 @@ class Mesh:
         *,
         include_refs: bool = True,
         include_edges: bool = False,
+        include_boundary: bool = False,
     ) -> pv.UnstructuredGrid | pv.PolyData:
         """Convert to PyVista mesh.
 
@@ -2692,6 +2735,9 @@ class Mesh:
             matches typical downstream code (matplotlib tripcolor, area
             computations, etc.). Set True for round-trip / file-save
             workflows that need to preserve edge markers.
+        include_boundary : bool
+            Include MMG3D boundary faces as TRIANGLE cells, with their
+            references in ``cell_data["refs"]``. Ignored for MMG2D and MMGS.
 
         Returns
         -------
@@ -2699,17 +2745,18 @@ class Mesh:
             PyVista mesh object.
 
         """
-        from mmgpy._pyvista import to_pyvista as _to_pyvista  # noqa: PLC0415
+        from mmgpy._pyvista import to_pyvista as _to_pyvista  # ruff: ignore[import-outside-top-level]
 
         return _to_pyvista(
             self._impl,
             include_refs=include_refs,
             include_edges=include_edges,
+            include_boundary=include_boundary,
         )
 
     @property
     def vtk(self) -> pv.UnstructuredGrid | pv.PolyData:
-        """Get the PyVista mesh representation.
+        """The PyVista mesh representation.
 
         This property provides direct access to the PyVista mesh for use with
         custom plotters or other PyVista operations.
@@ -2732,7 +2779,7 @@ class Mesh:
         self,
         *,
         show_edges: bool = True,
-        **kwargs: Any,  # noqa: ANN401
+        **kwargs: Any,  # ruff: ignore[any-type]
     ) -> None:
         """Plot the mesh using PyVista.
 
@@ -2806,7 +2853,7 @@ class Mesh:
         >>> mesh.validate(checks={"geometry"})
 
         """
-        from mmgpy._validation import (  # noqa: PLC0415
+        from mmgpy._validation import (  # ruff: ignore[import-outside-top-level]
             ValidationError,
             validate_mesh_2d,
             validate_mesh_3d,
@@ -2892,11 +2939,11 @@ class Mesh:
         >>> mesh.remesh()  # Uses interactively defined sizing
 
         """
-        from mmgpy.interactive import SizingEditor  # noqa: PLC0415
+        from mmgpy.interactive import SizingEditor  # ruff: ignore[import-outside-top-level]
 
         editor = SizingEditor(self._impl)
-        editor._current_size = default_size  # noqa: SLF001
-        editor._current_radius = default_radius  # noqa: SLF001
+        editor._current_size = default_size  # ruff: ignore[private-member-access]
+        editor._current_radius = default_radius  # ruff: ignore[private-member-access]
 
         mode_map = {
             "sphere": editor.add_sphere_tool,

@@ -15,6 +15,8 @@ Level-set remeshing extracts an isosurface from a scalar field defined on a mesh
 
 Define a level-set function and extract the zero isosurface:
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import numpy as np
 import pyvista as pv
@@ -41,6 +43,8 @@ print(f"Extracted dataset has {discretized.n_cells} cells")
 
 The background mesh should encompass the region where the level-set is defined:
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import numpy as np
 import pyvista as pv
@@ -55,7 +59,7 @@ mesh = pv.read("unit_cube.mesh")
 
 ### Sphere
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 def sphere_levelset(coords, center=(0.5, 0.5, 0.5), radius=0.3):
@@ -67,7 +71,7 @@ levelset = sphere_levelset(np.asarray(mesh.points))
 
 ### Torus
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 def torus_levelset(coords, R=0.5, r=0.15):
@@ -82,7 +86,7 @@ levelset = torus_levelset(np.asarray(mesh.points))
 
 ### Gyroid
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 def gyroid_levelset(coords, scale=2 * np.pi):
@@ -101,7 +105,7 @@ levelset = gyroid_levelset(np.asarray(mesh.points))
 
 Combine shapes using min/max operations:
 
-<!-- pytest-codeblocks:skip -->
+<!-- pytestmark: skip -->
 
 ```python
 def union(ls1, ls2):
@@ -125,6 +129,8 @@ result_ls = subtract(sphere, cylinder)
 
 Level-set extraction also works with 2D meshes:
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import numpy as np
 import pyvista as pv
@@ -145,6 +151,8 @@ discretized = mesh.mmg.remesh_levelset(levelset)
 
 For surface meshes, level-set can extract curves:
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import numpy as np
 import pyvista as pv
@@ -159,11 +167,46 @@ levelset = vertices[:, 2].reshape(-1, 1)
 discretized = mesh.mmg.remesh_levelset(levelset)
 ```
 
+## Boundary-Only Level-Set Splitting
+
+Set `surface_only=True` to discretize the level set only on the mesh boundary while
+leaving the interior regions unsplit:
+
+<!-- pytestmark: skip -->
+
+```python
+boundary_split = mesh.mmg.remesh_levelset(levelset, surface_only=True)
+```
+
+This is MMG's `-lssurf` mode (`*_IPARAM_isosurf`). In 3D it splits boundary faces
+without creating an interior material interface. In 2D and on surface meshes it splits
+the applicable boundary or referenced edges. The default, `surface_only=False`, keeps
+MMG's standard full-domain level-set behavior.
+
+MMG requires the relevant boundary entities and references to be present where the
+selected engine uses them; for example, an MMGS mesh needs explicit referenced boundary
+edges.
+
+For MMG3D, the returned `UnstructuredGrid` contains both tetrahedra and the
+referenced boundary triangles. Select a boundary patch through its cell type and
+reference:
+
+<!-- pytestmark: skip -->
+
+```python
+import pyvista as pv
+
+is_patch = (boundary_split.celltypes == pv.CellType.TRIANGLE) & (
+    boundary_split.cell_data["refs"] == 3
+)
+patch = boundary_split.extract_cells(is_patch)
+```
+
 ## Controlling Output Quality
 
 Combine level-set extraction with size parameters:
 
-<!-- pytest-codeblocks:skip -->
+<!-- pytestmark: skip -->
 
 ```python
 discretized = mesh.mmg.remesh_levelset(
@@ -177,7 +220,7 @@ discretized = mesh.mmg.remesh_levelset(
 
 ## Complete Example: Implicit Domain Meshing
 
-<!--pytest-codeblocks:skip-->
+<!-- pytestmark: skip -->
 
 ```python
 import numpy as np
@@ -213,7 +256,7 @@ discretized.save("double_sphere.vtk")
 
 ## Visualization
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 discretized.plot(show_edges=True)
@@ -226,7 +269,7 @@ discretized.plot(show_edges=True)
 3. **Narrow band**: If your level-set is only valid near the surface, ensure the background mesh is refined in that region
 4. **Validation**: After extraction, validate the mesh to ensure quality:
 
-   <!-- pytest-codeblocks:skip -->
+   <!-- pytestmark: skip -->
 
    ```python
    assert discretized.mmg.validate(), "Extracted mesh has quality issues"

@@ -8,6 +8,8 @@ mmgpy operates on PyVista datasets through the `.mmg` accessor. Importing `mmgpy
 
 PyVista handles 40+ file formats out of the box. mmgpy adds Medit `.mesh`/`.meshb`:
 
+<!-- codeblock-name: test_page -->
+
 ```python
 import pyvista as pv
 import mmgpy  # noqa: F401  -- registers reader/writer + accessor
@@ -23,6 +25,8 @@ The accessor auto-detects the kind from cell types and coordinate dimensions; ac
 ## Simple Remeshing
 
 The simplest remeshing operation specifies only the maximum edge length:
+
+<!-- codeblock-name: test_page -->
 
 ```python
 import pyvista as pv
@@ -41,7 +45,7 @@ print(f"Cells:    {mesh.n_cells} -> {remeshed.n_cells}")
 
 `dataset.mmg.remesh(...)` returns a fresh PyVista dataset. Stats come from the dataset itself plus the accessor's quality helpers:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 qualities_before = mesh.mmg.element_qualities()
@@ -57,18 +61,18 @@ print(f"Mean quality: {qualities_before.mean():.3f} -> {qualities_after.mean():.
 
 Control the range of edge lengths in the output mesh:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 remeshed = mesh.mmg.remesh(
     hmin=0.01,  # Minimum edge length (prevents over-refinement)
-    hmax=0.1,   # Maximum edge length
+    hmax=0.1,  # Maximum edge length
 )
 ```
 
 For a uniform mesh with a single target size:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 # Using hsiz parameter
@@ -84,7 +88,7 @@ uniform = mesh.mmg.remesh_uniform(size=0.05)
 
 The `hausd` parameter controls how closely the output mesh approximates the input geometry:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 remeshed = mesh.mmg.remesh(
@@ -99,7 +103,7 @@ remeshed = mesh.mmg.remesh(
 
 For complex configurations, use typed options objects:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 from mmgpy import Mmg3DOptions
@@ -108,8 +112,8 @@ opts = Mmg3DOptions(
     hmin=0.01,
     hmax=0.1,
     hausd=0.001,
-    hgrad=1.3,      # Gradation: max ratio between adjacent edges
-    ar=45,          # Ridge detection angle (degrees)
+    hgrad=1.3,  # Gradation: max ratio between adjacent edges
+    ar=45,  # Ridge detection angle (degrees)
     verbose=1,
 )
 
@@ -118,7 +122,7 @@ remeshed = mesh.mmg.remesh(opts)
 
 Options can also be unpacked as kwargs:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 remeshed = mesh.mmg.remesh(**opts.to_dict())
@@ -128,7 +132,7 @@ remeshed = mesh.mmg.remesh(**opts.to_dict())
 
 To improve quality without inserting/removing vertices:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 mesh = pv.read("input.mesh")
@@ -145,7 +149,7 @@ This only moves existing vertices to improve element quality.
 
 Options classes provide factory methods for common scenarios:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 from mmgpy import Mmg3DOptions
@@ -167,7 +171,7 @@ optimized = mesh.mmg.remesh(opt_opts)
 
 Save the remeshed output to any supported format:
 
-<!-- pytest-codeblocks:cont -->
+<!-- codeblock-name: test_page -->
 
 ```python
 # Save to MMG native format
@@ -178,6 +182,8 @@ remeshed.save("output.vtk")
 ```
 
 ## Complete Example
+
+<!-- codeblock-name: test_page -->
 
 ```python
 import pyvista as pv

@@ -1,12 +1,10 @@
 """Regression test for the heavy-dep-free import subset.
 
 The Blender add-on ships mmgpy without bundling pyvista/vtk/scipy/matplotlib
-wheels. ``pyvista`` and ``scipy`` are both opt-in for end users too (pyvista
-via the ``[pyvista]`` extra, scipy via a plain ``pip install scipy``); this
-test pins the contract that ``import mmgpy`` plus access to the headless
-public API does not pull any of those heavy deps into ``sys.modules``. The
-heavy deps load only on first access to the lazy names exposed via the
-module's ``__getattr__``.
+wheels. This test pins the contract that ``import mmgpy`` plus access to the
+headless public API does not pull any of those heavy deps into
+``sys.modules``. The heavy deps load only on first access to the lazy names
+exposed via the module's ``__getattr__``.
 
 Runs in a subprocess because ``tests/conftest.py`` imports pyvista at
 collection time, so any in-process check would observe it already loaded.
@@ -52,6 +50,9 @@ HEADLESS_PROBE = textwrap.dedent(
     _ = mmgpy.SizingConstraint
     _ = mmgpy.configure_logging
     _ = mmgpy.enable_debug
+    metric = mmgpy.metrics.create_isotropic_metric(2.0, n_vertices=1, dim=2)
+    if metric.tolist() != [[0.25, 0.0, 0.25]]:
+        raise SystemExit("Incorrect isotropic metric")
 
     heavy_deps = ("pyvista", "vtk", "vtkmodules", "scipy", "rich", "matplotlib")
     leaked = sorted(
@@ -70,7 +71,6 @@ HEADLESS_PROBE = textwrap.dedent(
     _ = mmgpy.transfer_fields
     _ = mmgpy.interpolate_field
     _ = mmgpy.lagrangian
-    _ = mmgpy.metrics
     _ = mmgpy.repair
     _ = mmgpy.IssueSeverity
     _ = mmgpy.QualityStats
