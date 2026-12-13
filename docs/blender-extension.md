@@ -1,8 +1,6 @@
 # Blender extension
 
-![MMGpy on extensions.blender.org](assets/blender/featured-image.png)
-
-<video controls muted loop playsinline width="100%" poster="../assets/blender/featured-image.png">
+<video controls muted loop playsinline preload="none" width="100%" aria-label="MMGpy remeshing in Blender" poster="../assets/blender/featured-image.png">
   <source src="assets/blender/preview-video.mp4" type="video/mp4">
 </video>
 

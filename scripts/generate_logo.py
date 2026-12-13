@@ -199,7 +199,7 @@ def main() -> None:
     verts, faces = build_mesh()
     svg = render(verts, faces)
     out = Path(__file__).resolve().parent.parent / "assets" / "mmgpy-logo.svg"
-    out.write_text(svg, encoding="utf-8")
+    out.write_text(svg, encoding="utf-8", newline="\n")
     visible = sum(1 for f in faces if face_normal_z(f, verts) > 0)
     print(f"Wrote {out} ({visible} visible triangles, {len(faces)} total)")
 
