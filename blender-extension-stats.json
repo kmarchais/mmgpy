@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-12T00:00:00Z",
+  "generated_at": "2026-12-15T00:00:00Z",
   "source_url": "https://extensions.blender.org/add-ons/mmgpy/",
   "reviews_url": "https://extensions.blender.org/add-ons/mmgpy/reviews/",
   "daily": [
@@ -2048,6 +2048,17 @@
       "compatibility": "Blender 4.2 LTS and newer",
       "platforms": "Windows; macOS Apple Silicon; Linux",
       "package_sizes": "Windows=9.3 MB; macOS Apple Silicon=14.8 MB; Linux=18.6 MB"
+    },
+    {
+      "date": "2026-12-15",
+      "downloads": 15198,
+      "reviews": 5,
+      "rating": 5.0,
+      "current_version": "0.18.0",
+      "updated_at": "2026-11-02T17:40:00Z",
+      "compatibility": "Blender 4.2 LTS and newer",
+      "platforms": "Windows; macOS Apple Silicon; Linux",
+      "package_sizes": "Windows=9.3 MB; macOS Apple Silicon=14.8 MB; Linux=18.6 MB"
     }
   ],
   "reviews": [
@@ -2462,6 +2473,54 @@
       "version": "",
       "value": "/README.md",
       "source_url": "https://github.com/kmarchais/mmgpy/commit/e0d9aed68e870268536e8f1ea7d1709ed7653b81"
+    },
+    {
+      "date": "2026-12-13",
+      "type": "github_docs",
+      "label": "Docs update: Guard unreliable binary multi-solution I/O (#380)",
+      "version": "",
+      "value": "/docs/",
+      "source_url": "https://github.com/kmarchais/mmgpy/commit/92e56a119cc44751c132160db7d7851170a2fa03"
+    },
+    {
+      "date": "2026-12-13",
+      "type": "github_docs",
+      "label": "Docs update: Improve Russian translations and add language review pages (#442)",
+      "version": "",
+      "value": "/docs/",
+      "source_url": "https://github.com/kmarchais/mmgpy/commit/05c55b1e27a189385326e2a2d8cd30da899647d7"
+    },
+    {
+      "date": "2026-12-13",
+      "type": "github_docs",
+      "label": "Docs update: Improve Russian translations and add language review pages (#442)",
+      "version": "",
+      "value": "/mkdocs.yml",
+      "source_url": "https://github.com/kmarchais/mmgpy/commit/05c55b1e27a189385326e2a2d8cd30da899647d7"
+    },
+    {
+      "date": "2026-12-13",
+      "type": "github_docs",
+      "label": "Docs update: Make SciPy optional and add a scipy extra for advanced mesh operations (#298)",
+      "version": "",
+      "value": "/docs/",
+      "source_url": "https://github.com/kmarchais/mmgpy/commit/2b1a856cdef862ccad47db344c62c4c64088129e"
+    },
+    {
+      "date": "2026-12-13",
+      "type": "github_docs",
+      "label": "Docs update: Make SciPy optional and add a scipy extra for advanced mesh operations (#298)",
+      "version": "",
+      "value": "/README.md",
+      "source_url": "https://github.com/kmarchais/mmgpy/commit/2b1a856cdef862ccad47db344c62c4c64088129e"
+    },
+    {
+      "date": "2026-12-13",
+      "type": "github_docs",
+      "label": "Docs update: assets: project logo, marketplace featured image, and generator scripts (#277)",
+      "version": "",
+      "value": "/docs/",
+      "source_url": "https://github.com/kmarchais/mmgpy/commit/b63ee7517e72613ce120b98399a4f6a3bc2278fb"
     }
   ]
 }
