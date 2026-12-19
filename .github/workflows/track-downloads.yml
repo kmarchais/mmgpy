@@ -24,6 +24,7 @@ jobs:
         env:
           GIST_ID: ${{ secrets.GIST_ID }}
           GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: uv run --no-project --python 3.14 scripts/track_downloads.py
 
       - name: Publish stats JSON to gh-pages

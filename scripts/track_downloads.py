@@ -19,6 +19,8 @@ variables:
 - ``GIST_ID``    gist id (last path segment of the gist URL)
 - ``GIST_TOKEN`` PAT with the ``gist`` scope (read+write on that gist)
 
+The optional ``GITHUB_TOKEN`` authenticates the GitHub repository API reads.
+
 Reruns on the same UTC date are idempotent: if the gist already contains the
 current values, the script exits successfully without modifying the gist.
 """
@@ -217,7 +219,7 @@ class EventSources:
 
 
 def fetch_url(url: str) -> bytes:
-    """Fetch a public Blender Extensions page."""
+    """Fetch a public Blender Extensions page or GitHub repository data."""
     req = urllib.request.Request(  # ruff: ignore[suspicious-url-open-usage]
         url,
         headers={
@@ -226,6 +228,14 @@ def fetch_url(url: str) -> bytes:
             ),
         },
     )
+    api_url = urllib.parse.urlsplit(url)
+    if (
+        api_url.scheme == "https"
+        and api_url.netloc == "api.github.com"
+        and (token := os.getenv("GITHUB_TOKEN"))
+    ):
+        # Do not forward the workflow token when urllib follows a redirect.
+        req.add_unredirected_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:  # ruff: ignore[suspicious-url-open-usage]
         return resp.read()
 
@@ -1115,7 +1125,6 @@ def gist_request(
     """Call the GitHub Gists API and return the parsed JSON response."""
     data = json.dumps(payload).encode() if payload is not None else None
     headers = {
-        "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "mmgpy-download-tracker",
@@ -1128,6 +1137,7 @@ def gist_request(
         method=method,
         headers=headers,
     )
+    req.add_unredirected_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:  # ruff: ignore[suspicious-url-open-usage]
         return json.loads(resp.read())
 
@@ -1169,9 +1179,26 @@ def main() -> int:
     return 0
 
 
+def format_http_error(exc: urllib.error.HTTPError) -> str:
+    """Identify the failing endpoint without logging query strings or gist IDs."""
+    url = urllib.parse.urlsplit(exc.geturl())
+    endpoint = f"{url.scheme}://{url.netloc}{url.path}"
+    if url.hostname == "api.github.com" and url.path.startswith("/gists/"):
+        endpoint = "GitHub Gists API"
+    elif endpoint not in {
+        EXTENSION_URL,
+        REVIEWS_URL,
+        VERSIONS_URL,
+        GITHUB_RELEASES_URL,
+        GITHUB_COMMITS_URL,
+    }:
+        endpoint = url.hostname or "unknown endpoint"
+    return f"HTTP {exc.code} from {endpoint}: {exc.reason}"
+
+
 if __name__ == "__main__":
     try:
         sys.exit(main())
     except urllib.error.HTTPError as exc:
-        print(f"HTTP {exc.code}: {exc.reason}", file=sys.stderr)
+        print(format_http_error(exc), file=sys.stderr)
         sys.exit(1)

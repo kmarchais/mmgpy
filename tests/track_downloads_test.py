@@ -4,11 +4,17 @@
 
 from __future__ import annotations
 
+import io
 import json
+from email.message import Message
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, Request
 
 import pytest
 
 from scripts.track_downloads import (
+    EXTENSION_URL,
+    GITHUB_COMMITS_URL,
     EventSources,
     ExtensionStats,
     GitHubDocsEvent,
@@ -16,6 +22,9 @@ from scripts.track_downloads import (
     ReviewEvent,
     VersionEvent,
     enrich_stats_from_versions,
+    fetch_url,
+    format_http_error,
+    gist_request,
     generated_event_rows,
     parse_extension_stats,
     parse_github_docs_commits,
@@ -30,6 +39,74 @@ from scripts.track_downloads import (
     update_reviews_csv,
     update_versions_csv,
 )
+
+
+@pytest.mark.parametrize(
+    ("url", "token", "expected_header"),
+    [
+        (f"{GITHUB_COMMITS_URL}?path=docs", "repo-token", "Bearer repo-token"),
+        (GITHUB_COMMITS_URL, None, None),
+        (EXTENSION_URL, "repo-token", None),
+        ("https://api.github.com.example.org", "repo-token", None),
+        ("http://api.github.com", "repo-token", None),
+    ],
+)
+def test_fetch_url_authentication(
+    monkeypatch: pytest.MonkeyPatch,
+    url: str,
+    token: str | None,
+    expected_header: str | None,
+) -> None:
+    """Authenticate only HTTPS GitHub API calls, and never forward the token."""
+    if token is None:
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    else:
+        monkeypatch.setenv("GITHUB_TOKEN", token)
+    monkeypatch.setenv("GIST_TOKEN", "gist-only-token")
+
+    def fake_urlopen(req: Request, *, timeout: float) -> io.BytesIO:
+        assert timeout > 0
+        assert req.get_header("Authorization") == expected_header
+        redirect = HTTPRedirectHandler().redirect_request(
+            req, io.BytesIO(), 302, "Found", Message(), EXTENSION_URL
+        )
+        assert redirect is not None
+        assert not redirect.has_header("Authorization")
+        return io.BytesIO(b"response")
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    assert fetch_url(url) == b"response"
+
+
+def test_gist_request_uses_separate_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The repository token cannot replace the dedicated Gist credential."""
+    monkeypatch.setenv("GITHUB_TOKEN", "repo-token")
+
+    def fake_urlopen(req: Request, *, timeout: float) -> io.BytesIO:
+        assert timeout > 0
+        assert req.get_header("Authorization") == "Bearer gist-only-token"
+        assert "Authorization" not in req.headers
+        return io.BytesIO(b"{}")
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    assert gist_request("fixture", "gist-only-token", "GET") == {}
+
+
+@pytest.mark.parametrize(
+    ("url", "endpoint"),
+    [
+        (f"{GITHUB_COMMITS_URL}?path=docs", GITHUB_COMMITS_URL),
+        (EXTENSION_URL, EXTENSION_URL),
+        ("https://api.github.com/gists/private-id", "GitHub Gists API"),
+    ],
+)
+def test_format_http_error_redacts_sensitive_url_parts(url: str, endpoint: str) -> None:
+    """Identify the failing operation without disclosing nonpublic URL parts."""
+    error = HTTPError(url, 403, "rate limit exceeded", Message(), None)
+
+    assert format_http_error(error) == (
+        f"HTTP 403 from {endpoint}: rate limit exceeded"
+    )
 
 
 def test_parse_extension_stats_with_reviews() -> None:
