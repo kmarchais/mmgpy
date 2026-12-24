@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798004300315,
+  "lastUpdate": 1798090946088,
   "repoUrl": "https://github.com/kmarchais/mmgpy",
   "entries": {
     "Benchmark": [
@@ -36086,6 +36086,154 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 0.0004820383891561089",
             "extra": "mean: 65.75262268749071 msec\nrounds: 16"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Kevin Marchais",
+            "username": "kmarchais",
+            "email": "kevinmarchais@gmail.com"
+          },
+          "committer": {
+            "name": "GitHub",
+            "username": "web-flow",
+            "email": "noreply@github.com"
+          },
+          "id": "2b1a856cdef862ccad47db344c62c4c64088129e",
+          "message": "Make SciPy optional and add a scipy extra for advanced mesh operations (#298)\n\n* make scipy optional, decouple pure-numpy metrics from _topology\n\n* update strip_blender_wheel_metadata tests for narrowed STRIP_DEPS\n\n* Make SciPy optional and explain how to install it for advanced mesh operations\n\n* Test missing optional packages and preserve nested import errors",
+          "timestamp": "2026-12-13T19:07:36Z",
+          "url": "https://github.com/kmarchais/mmgpy/commit/2b1a856cdef862ccad47db344c62c4c64088129e"
+        },
+        "date": 1798090943974,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_construction_3d",
+            "value": 5.891976572228511,
+            "unit": "iter/sec",
+            "range": "stddev: 0.002189687089199325",
+            "extra": "mean: 169.72233133333248 msec\nrounds: 6"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_io_roundtrip_3d",
+            "value": 5.2154049742797035,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0033893572423020144",
+            "extra": "mean: 191.73966449999588 msec\nrounds: 6"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_pyvista_roundtrip_3d",
+            "value": 5.9239407976928815,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0023385435122319316",
+            "extra": "mean: 168.80654857142676 msec\nrounds: 7"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_quality_3d",
+            "value": 4170.52071475027,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0000068787179365411335",
+            "extra": "mean: 239.77821197799275 usec\nrounds: 4241"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_validate_3d",
+            "value": 76.50885254602127,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000934600253201658",
+            "extra": "mean: 13.070382925929838 msec\nrounds: 81"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_metric_field_set_get",
+            "value": 9072.596858839604,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000004680672698645863",
+            "extra": "mean: 110.22202524359726 usec\nrounds: 15291"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh3D::test_3d_adaptive_hmin_hmax_hausd",
+            "value": 0.11117335903395535,
+            "unit": "iter/sec",
+            "range": "stddev: 0.27534133203735545",
+            "extra": "mean: 8.99496074140004 sec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh3D::test_3d_metric_hgrad",
+            "value": 0.09413265661856453,
+            "unit": "iter/sec",
+            "range": "stddev: 0.22024411862920729",
+            "extra": "mean: 10.623305831600032 sec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh3D::test_3d_optimize",
+            "value": 0.36323932904848805,
+            "unit": "iter/sec",
+            "range": "stddev: 0.01418890824446022",
+            "extra": "mean: 2.753005856000004 sec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh2D::test_2d_adaptive_hmax_hgrad_angle",
+            "value": 5.547915285115669,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0023100221489429046",
+            "extra": "mean: 180.24788566668803 msec\nrounds: 6"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh2D::test_2d_metric_hmin_hausd",
+            "value": 5.555184530953463,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00153492514655985",
+            "extra": "mean: 180.0120219999902 msec\nrounds: 6"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh2D::test_2d_uniform_angle",
+            "value": 5.571298999329972,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0016997148530817623",
+            "extra": "mean: 179.4913538333276 msec\nrounds: 6"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemeshSurface::test_surface_adaptive_hmin_hgrad",
+            "value": 4.254993205592457,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0010190463360360284",
+            "extra": "mean: 235.0180016000195 msec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemeshSurface::test_surface_metric_hmax_hausd_angle",
+            "value": 2.0610511564199996,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0022983462957376992",
+            "extra": "mean: 485.189315599996 msec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemeshSurface::test_surface_optimize",
+            "value": 2.078276648112615,
+            "unit": "iter/sec",
+            "range": "stddev: 0.003134062327331814",
+            "extra": "mean: 481.1678949999987 msec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemeshSurface::test_surface_uniform",
+            "value": 2.683295947516312,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0016065580776487263",
+            "extra": "mean: 372.67599980002615 msec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_validation.py::TestDuplicateVertexDetectionBenchmarks::test_duplicate_detection_10k",
+            "value": 181.8016770284008,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00022915478970519774",
+            "extra": "mean: 5.500499315216885 msec\nrounds: 184"
+          },
+          {
+            "name": "benchmarks/bench_validation.py::TestDuplicateVertexDetectionBenchmarks::test_duplicate_detection_100k",
+            "value": 15.254589342733027,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00114643537557387",
+            "extra": "mean: 65.55404262497433 msec\nrounds: 16"
           }
         ]
       }
