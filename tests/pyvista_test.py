@@ -6,6 +6,10 @@ import pyvista as pv
 
 from mmgpy import from_pyvista, to_pyvista
 from mmgpy._mmgpy import MmgMesh2D, MmgMesh3D, MmgMeshS
+from mmgpy._pyvista import (
+    _extract_lines_from_polydata,
+    _extract_triangles_from_polydata,
+)
 
 # Test fixtures
 
@@ -184,6 +188,79 @@ class TestFromPyvista:
         mesh = from_pyvista(triangle_polydata_3d, mesh_type=MmgMeshS)
 
         assert isinstance(mesh, MmgMeshS)
+
+    @pytest.mark.parametrize("z", [0.0, 1.0])
+    @pytest.mark.parametrize("polyline", [False, True])
+    def test_polydata_line_and_face_refs(
+        self,
+        triangle_polydata_2d: pv.PolyData,
+        z: float,
+        *,
+        polyline: bool,
+    ) -> None:
+        """Only two-node lines and their own markers should reach MMG."""
+        data = triangle_polydata_2d
+        data.points[0, 2] = z
+        data.verts = [1, 0]
+        # Both streams have lengths divisible by three.
+        path = [5, 0, 1, 2, 3, 0] if polyline else []
+        lines = [2, 0, 1, *path, 2, 2, 3]
+        refs = [90, 11, 99, 12, 21, 22] if polyline else [90, 11, 12, 21, 22]
+        data.lines = lines
+        data.cell_data["gmsh:physical"] = refs
+
+        mesh = from_pyvista(data)
+
+        edges, edge_refs = mesh.get_edges_with_refs()
+        triangles, face_refs = mesh.get_triangles_with_refs()
+        np.testing.assert_array_equal(edges, [[0, 1], [2, 3]])
+        np.testing.assert_array_equal(edge_refs, [11, 12])
+        np.testing.assert_array_equal(triangles, [[0, 1, 2], [0, 2, 3]])
+        np.testing.assert_array_equal(face_refs, [21, 22])
+        np.testing.assert_array_equal(data.lines, lines)
+        np.testing.assert_array_equal(data.cell_data["gmsh:physical"], refs)
+
+    @pytest.mark.parametrize("storage", [32, 64])
+    def test_polydata_binding_arrays(
+        self,
+        triangle_polydata_2d: pv.PolyData,
+        storage: int,
+    ) -> None:
+        """Connectivity passed to the bindings must be packed int32."""
+        data = triangle_polydata_2d
+        data.lines = [2, 0, 1, 2, 2, 3]
+        if storage == 32:
+            data.GetPolys().ConvertTo32BitStorage()
+            data.GetLines().ConvertTo32BitStorage()
+        triangles = _extract_triangles_from_polydata(data)
+        edges = _extract_lines_from_polydata(data)
+        assert edges is not None
+        for cells in (triangles, edges):
+            assert cells.flags.c_contiguous
+            assert cells.dtype == np.int32
+
+    def test_polydata_mixed_faces(self) -> None:
+        """A triangle followed by three quads has a multiple of three point IDs."""
+        plane = pv.Plane(i_resolution=4, j_resolution=1)
+        faces = np.concatenate(([3, 0, 1, 5], plane.faces[5:]))
+        data = pv.PolyData(plane.points, faces=faces, lines=[2, 0, 1])
+        data.cell_data["refs"] = [70, 10, 20, 30, 40]
+
+        with pytest.raises(ValueError, match=r"Expected triangles .*4-vertex polygon"):
+            _extract_triangles_from_polydata(data)
+        mesh = from_pyvista(data)
+        _, face_refs = mesh.get_triangles_with_refs()
+        _, edge_refs = mesh.get_edges_with_refs()
+        np.testing.assert_array_equal(face_refs, [10, 20, 20, 30, 30, 40, 40])
+        np.testing.assert_array_equal(edge_refs, [70])
+        np.testing.assert_array_equal(data.faces, faces)
+
+    def test_polydata_only_polylines(self, triangle_polydata_2d: pv.PolyData) -> None:
+        """Polylines cannot substitute for either edges or faces."""
+        data = pv.PolyData(triangle_polydata_2d.points, lines=[3, 0, 1, 2])
+        assert _extract_lines_from_polydata(data) is None
+        with pytest.raises(ValueError, match="PolyData has no faces"):
+            from_pyvista(data)
 
     def test_vertices_preserved(self, tetra_grid: pv.UnstructuredGrid) -> None:
         """Test that vertex coordinates are preserved."""
