@@ -196,6 +196,11 @@ def transfer_fields(
         Interpolated values with singleton axes squeezed. Linear interpolation
         returns float64 arrays. Nearest preserves each field's dtype.
 
+    Raises
+    ------
+    ValueError
+        If fields are supplied without any source vertices.
+
     Examples
     --------
     >>> result = transfer_fields(
@@ -212,6 +217,9 @@ def transfer_fields(
     """
     if not fields:
         return {}
+    if not len(source_vertices):
+        msg = "Field transfer requires at least one source vertex"
+        raise ValueError(msg)
 
     fields = {
         name: _field_columns(field, len(source_vertices))

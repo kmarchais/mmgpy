@@ -429,6 +429,16 @@ class TestInterpolateFieldModule:
         assert transfer_fields(points, elements, points, {}, method=method) == {}
 
     @pytest.mark.parametrize("method", ["linear", "nearest"])
+    def test_empty_source(self, method: str) -> None:
+        """A missing neighbor must not be used as a field index."""
+        points = np.empty((0, 2))
+        elements = np.empty((0, 3), dtype=np.int32)
+        with pytest.raises(ValueError, match="at least one source vertex"):
+            interpolate_field(
+                points, elements, np.zeros((1, 2)), np.empty(0), method=method
+            )
+
+    @pytest.mark.parametrize("method", ["linear", "nearest"])
     @pytest.mark.parametrize("count", [0, 1])
     def test_single_field_shape_and_dtype(
         self, single_tetrahedron, method, count
