@@ -239,65 +239,49 @@ def _extract_triangles_from_polydata(mesh: pv.PolyData) -> NDArray[np.int32]:
     return ids.reshape(-1, _TRIANGLE_VERTS)
 
 
-def _extract_lines_from_polydata(mesh: pv.PolyData) -> NDArray[np.int32] | None:
-    """Extract two-node line connectivity from PolyData.
+def _polydata_edge_mask(mesh: pv.PolyData) -> NDArray[np.bool_] | None:
+    """Select the two-node lines supported by MMG.
 
     Returns
     -------
-    ndarray of int32, or None
-        An ``(n_edges, 2)`` array of LINE-cell vertex pairs, or ``None``
-        when the mesh has no LINE cells. Polylines (``n > 2``) are
-        skipped because MMG does not support them.
+    ndarray of bool or None
+        A mask over line cells, or None when every line is a two-node edge.
+
+    """
+    lines = mesh.GetLines()
+    if lines.IsHomogeneous() == _LINE_VERTS:
+        return None
+    return np.diff(np.asarray(lines.GetOffsetsArray())) == _LINE_VERTS
+
+
+def _extract_lines_from_polydata(
+    mesh: pv.PolyData,
+) -> tuple[NDArray[np.int32] | None, NDArray[np.int64] | None]:
+    """Extract two-node lines and their markers, skipping longer polylines.
+
+    Returns
+    -------
+    tuple of ndarray or None
+        Vertex pairs and optional markers, or two None values for no edges.
 
     """
     if not mesh.n_lines:
-        return None
+        return None, None
 
     lines = mesh.GetLines()
-    width = lines.IsHomogeneous()
-    if width == _LINE_VERTS:
+    mask = _polydata_edge_mask(mesh)
+    if mask is None:
         ids = np.ascontiguousarray(lines.GetConnectivityArray(), dtype=np.int32)
-        return ids.reshape(-1, _LINE_VERTS)
-    if width >= 0:  # No two-node lines.
-        return None
-
-    offsets = np.asarray(lines.GetOffsetsArray())
-    starts = offsets[:-1][np.diff(offsets) == _LINE_VERTS]
-    if not starts.size:
-        return None
-    ids = np.asarray(lines.GetConnectivityArray())
-    edges = np.empty((len(starts), _LINE_VERTS), dtype=np.int32)
-    edges[:, 0] = ids[starts]
-    edges[:, 1] = ids[starts + 1]
-    return edges
-
-
-def _line_connectivity(
-    mesh: pv.UnstructuredGrid | pv.PolyData,
-    cells_dict: CellsDict | None = None,
-) -> NDArray[np.int32] | None:
-    """Return LINE cell connectivity, or None if there are no lines.
-
-    ``cells_dict`` may be supplied to avoid recomputing ``mesh.cells_dict``;
-    in PyVista 0.48 this property is O(n_cells) per access (per-cell
-    ``CellType`` enum lookup), so callers in a hot path should pass a
-    pre-computed dict.
-
-    Returns
-    -------
-    ndarray of int32, or None
-        ``(n_edges, 2)`` connectivity, or ``None`` when no LINE cells
-        exist.
-
-    """
-    if isinstance(mesh, pv.PolyData):
-        return _extract_lines_from_polydata(mesh)
-    if cells_dict is None:
-        cells_dict = mesh.cells_dict
-    if pv.CellType.LINE not in cells_dict:
-        return None
-    edges = np.asarray(cells_dict[np.uint8(pv.CellType.LINE)], dtype=np.int32)
-    return edges if len(edges) else None
+        edges = ids.reshape(-1, _LINE_VERTS)
+    else:
+        starts = np.asarray(lines.GetOffsetsArray())[:-1][mask]
+        if not starts.size:
+            return None, None
+        ids = np.asarray(lines.GetConnectivityArray())
+        edges = np.empty((len(starts), _LINE_VERTS), dtype=np.int32)
+        edges[:, 0] = ids[starts]
+        edges[:, 1] = ids[starts + 1]
+    return edges, _refs_for_polydata_lines(mesh, len(edges), mask)
 
 
 def _triangle_connectivity_unstructured(
@@ -364,6 +348,7 @@ def _refs_for_unstructured_grid_cells(
 def _refs_for_polydata_lines(
     mesh: pv.PolyData,
     n_edges: int,
+    mask: NDArray[np.bool_] | None,
 ) -> NDArray[np.int64] | None:
     """Slice cell_data refs to just the LINE cells of a PolyData.
 
@@ -387,9 +372,8 @@ def _refs_for_polydata_lines(
             continue
         if len(arr) == mesh.n_cells:
             arr = arr[n_verts : n_verts + n_lines]
-            if n_lines != n_edges:
-                offsets = np.asarray(mesh.GetLines().GetOffsetsArray())
-                arr = arr[np.diff(offsets) == _LINE_VERTS]
+            if mask is not None:
+                arr = arr[mask]
         if len(arr) == n_edges:
             return arr.astype(np.int64)
     return None
@@ -448,19 +432,17 @@ def _extract_edges(
         array is present.
 
     """
-    edges = _line_connectivity(mesh, cells_dict=cells_dict)
-    if edges is None:
-        return None, None
-
-    if isinstance(mesh, pv.UnstructuredGrid):
-        return edges, _refs_for_unstructured_grid_cells(
-            mesh,
-            pv.CellType.LINE,
-            len(edges),
-        )
     if isinstance(mesh, pv.PolyData):
-        return edges, _refs_for_polydata_lines(mesh, len(edges))
-    return edges, None
+        return _extract_lines_from_polydata(mesh)
+
+    if cells_dict is None:
+        cells_dict = mesh.cells_dict
+    if pv.CellType.LINE not in cells_dict:
+        return None, None
+    edges = np.asarray(cells_dict[np.uint8(pv.CellType.LINE)], dtype=np.int32)
+    if not len(edges):
+        return None, None
+    return edges, _refs_for_unstructured_grid_cells(mesh, pv.CellType.LINE, len(edges))
 
 
 def _extract_element_refs(

@@ -200,7 +200,7 @@ class TestFromPyvista:
     ) -> None:
         """Only two-node lines and their own markers should reach MMG."""
         data = triangle_polydata_2d
-        data.points[0, 2] = z
+        np.asarray(data.points)[0, 2] = z
         data.verts = [1, 0]
         # Both streams have lengths divisible by three.
         path = [5, 0, 1, 2, 3, 0] if polyline else []
@@ -229,11 +229,16 @@ class TestFromPyvista:
         """Connectivity passed to the bindings must be packed int32."""
         data = triangle_polydata_2d
         data.lines = [2, 0, 1, 2, 2, 3]
-        if storage == 32:
-            data.GetPolys().ConvertTo32BitStorage()
-            data.GetLines().ConvertTo32BitStorage()
+        for array in (data.GetPolys(), data.GetLines()):
+            if storage == 32:
+                assert array.ConvertTo32BitStorage()
+            else:
+                assert array.ConvertTo64BitStorage()
+            assert (
+                np.asarray(array.GetConnectivityArray()).dtype.itemsize * 8 == storage
+            )
         triangles = _extract_triangles_from_polydata(data)
-        edges = _extract_lines_from_polydata(data)
+        edges, _ = _extract_lines_from_polydata(data)
         assert edges is not None
         for cells in (triangles, edges):
             assert cells.flags.c_contiguous
@@ -258,7 +263,7 @@ class TestFromPyvista:
     def test_polydata_only_polylines(self, triangle_polydata_2d: pv.PolyData) -> None:
         """Polylines cannot substitute for either edges or faces."""
         data = pv.PolyData(triangle_polydata_2d.points, lines=[3, 0, 1, 2])
-        assert _extract_lines_from_polydata(data) is None
+        assert _extract_lines_from_polydata(data) == (None, None)
         with pytest.raises(ValueError, match="PolyData has no faces"):
             from_pyvista(data)
 

@@ -174,6 +174,16 @@ class TestCollectConstraintsFromData:
         # Only the triangle should make it through.
         assert got["required_triangles"].tolist() == [0]
 
+    def test_polyline_does_not_shift_edge_tags(self) -> None:
+        """A skipped polyline has no MMG index, even if it is marked."""
+        grid = pv.Plane(i_resolution=1, j_resolution=1).triangulate()
+        grid.lines = [2, 0, 1, 3, 1, 2, 3, 2, 2, 3]
+        grid.cell_data["mmg_required_edges"] = [False, True, True, False, False]
+
+        got = _collect_constraints_from_data(grid)
+
+        assert got["required_edges"].tolist() == [1]
+
     def test_no_tags_returns_empty(self) -> None:
         """A clean dataset produces an empty constraint dict."""
         grid = _grid_with_tets_and_tris()
