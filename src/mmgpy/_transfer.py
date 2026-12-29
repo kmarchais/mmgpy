@@ -108,19 +108,22 @@ def _compute_barycentric_tri(
 
 
 def _field_columns(
-    field: NDArray[np.float64],
+    fields: dict[str, NDArray[np.float64]],
     n_vertices: int,
-) -> NDArray[np.float64]:
+) -> dict[str, NDArray[np.float64]]:
     """Put scalar and vector fields in the same layout.
 
     Returns
     -------
-    ndarray
-        Field values with one row per vertex and one column per component.
+    dict[str, ndarray]
+        Each field has one row per vertex and one column per component.
 
     """
-    field = np.atleast_2d(field)
-    return field.T if field.shape == (1, n_vertices) else field
+    columns = {}
+    for name, field in fields.items():
+        values = np.atleast_2d(field)
+        columns[name] = values.T if values.shape == (1, n_vertices) else values
+    return columns
 
 
 def interpolate_field(
@@ -221,10 +224,7 @@ def transfer_fields(
         msg = "Field transfer requires at least one source vertex"
         raise ValueError(msg)
 
-    fields = {
-        name: _field_columns(field, len(source_vertices))
-        for name, field in fields.items()
-    }
+    fields = _field_columns(fields, len(source_vertices))
     if method == "nearest":
         _, nearest = cKDTree(source_vertices).query(target_points)
         return {name: field[nearest].squeeze() for name, field in fields.items()}
