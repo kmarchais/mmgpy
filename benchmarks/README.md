@@ -2,6 +2,8 @@
 
 Performance benchmarks for mmgpy using a diagnostic feature isolation matrix.
 
+The [runtime investigation](runtime-report.md) compares public API calls, checks output parity, and includes a standalone MMG3D allocation experiment.
+
 ## Running Benchmarks
 
 ```bash
