@@ -2,7 +2,7 @@
 
 **A complete 2D remesh with eight nearest-neighbor fields went from 893 ms to 72 ms (12.4×).** The original code built eight Delaunay triangulations and discarded every result. The fix skips triangulation for nearest interpolation and shares one spatial search across all fields. The output mesh, markers and all eight arrays matched exactly.
 
-The gain depends on the work requested. Field transfer is off by default. The same 2D mesh with no fields ran 1.49× faster thanks to faster PyVista import. Default volume remeshing changed little. A [separate experiment](#mmg3d-allocation-experiment) found a 15.2× opportunity in MMG3D for small meshes. That experiment stays out of the bindings.
+The gain depends on the work requested. Field transfer is off by default. The same 2D mesh with no fields ran 1.49× faster thanks to faster PyVista import. Default volume remeshing changed little. A [separate MMG3D experiment](https://github.com/kmarchais/mmgpy/issues/467) measured a 15.2× speedup from a smaller initial allocation for a tiny volume mesh. With heavy refinement the difference fell to 1.06×. The bindings still use MMG’s defaults.
 
 The measurements combine [field transfer](https://github.com/kmarchais/mmgpy/pull/462), [metric tensors](https://github.com/kmarchais/mmgpy/pull/463), [PyVista import](https://github.com/kmarchais/mmgpy/pull/464) and [validation](https://github.com/kmarchais/mmgpy/pull/465). The [reproduction steps](#how-to-reproduce) pin the revisions used for each change.
 
@@ -21,7 +21,7 @@ The first four rows use the same 97 × 97 input grid, `hmax=0.015` and 4,840 out
 | Linear, 4 fields, 1,089 vertices                      |         45.76 |        16.55 |   2.77× |
 | Linear, 4 fields, stronger refinement, 1,089 vertices |        158.33 |       121.86 |   1.30× |
 
-I repeated the six calls with the fixed wheel first. The eight-field call took 68.81 ms versus 905.24 ms on the original (13.16×). The no-field call took 65.72 ms versus 79.59 ms (1.21×). The variation matters most for small gains. A final run after tuning the metric batch size took 73.92 ms with eight fields.
+Reversing the run order gave a similar result. The eight-field call took 68.81 ms versus 905.24 ms on the original (13.16×). The no-field call took 65.72 ms versus 79.59 ms (1.21×). The variation matters most for small gains.
 
 ### Why field transfer sped up
 
@@ -81,34 +81,6 @@ The input here is a unit cube made from eight points and five tetrahedra. Field 
 | Remesh at hmax 0.30        |        539.16 |       505.09 |   1.07× |
 | Remesh at hmax 0.08        |      1,032.58 |     1,018.50 |   1.01× |
 
-### Other leads
-
-- A separate prototype skipped native construction for simple `dataset.mmg.kind` reads. Five tetrahedra took 121.36 ms originally and 0.166 ms in the prototype. At 1,310,720 tetrahedra it took 149.62 vs 59.71 ms. Tagged tetrahedra still needed full conversion. The prototype duplicates MMG's geometry checks and private numerical tolerance, so it remains experimental. This property is separate from remeshing.
-- The [UI](../src/mmgpy/ui/remeshing.py) calls the shared linear field transfer. It benefits when several vertex fields are present. I did not time rendering, interaction or the Blender extension.
-- The search also covered mesh generation, file I/O, command startup and neighborhood queries. The [neighbor accessor](../src/mmgpy/_pv_plugin.py) reconstructs the native mesh, then [scans elements](../src/bindings/mmg_mesh.cpp) for each vertex. A batch query could amortize that work. I have no measured speedup for those paths.
-
-## MMG3D allocation experiment
-
-An eight-vertex cube with five tetrahedra reserves space for 1,000,000 vertices and 6,000,000 tetrahedra on the test machine. MMG writes links into the spare records. Those writes commit memory even if the mesh never grows. During remeshing, MMG can walk those spare records again.
-
-In MMG 5.8.0, see the [capacity floors](https://github.com/MmgTools/mmg/blob/4d8232c8aebfed877935d75d4d4a67e850962422/src/mmg3d/libmmg3d_private.h#L153-L156), [allocation and free lists](https://github.com/MmgTools/mmg/blob/4d8232c8aebfed877935d75d4d4a67e850962422/src/mmg3d/zaldy_3d.c#L271-L334), [tetrahedron packing](https://github.com/MmgTools/mmg/blob/4d8232c8aebfed877935d75d4d4a67e850962422/src/mmg3d/hash_3d.c#L50-L81) and [final packing](https://github.com/MmgTools/mmg/blob/4d8232c8aebfed877935d75d4d4a67e850962422/src/mmg3d/libmmg3d.c#L606-L616).
-
-I used the [standalone C++ probe](scripts/time_mmg3d_reserve.cpp) against the same unmodified library. On a fresh mesh only, the second variant sets `MMG3D_IPARAM_mem` to 40 MiB **before** `MMG3D_Set_meshSize`. Both variants call `MMG3D_Init_parameters` immediately afterward and verify that the default memory budget is back before adaptation. This isolates initial allocation from the maximum allowed memory. The smaller variant starts with 26,479 vertex slots and 158,874 tetrahedron slots.
-
-| Maximum edge length | Output vertices | Output tetrahedra | Pairs | Default (ms) | Smaller reserve (ms) | Speedup |
-| ------------------- | --------------: | ----------------: | ----: | -----------: | -------------------: | ------: |
-| 0.30                |             133 |               467 |     5 |       517.03 |                33.97 |  15.22× |
-| 0.08                |           4,294 |            21,680 |     3 |     1,022.45 |               603.84 |   1.69× |
-| 0.03                |          70,560 |           395,368 |     2 |    10,676.50 |            10,086.20 |   1.06× |
-
-Each sample launched a new process. I alternated the order within successive pairs and timed initialization through return from `MMG3D_mmg3dlib`, excluding file output and cleanup. All ten pairs produced byte-identical binary meshes. For the smallest result, median construction time fell from 104.72 to 2.62 ms and minor page faults during construction fell from 87,899 to 2,336. The remeshing stage itself fell from 412.31 to 31.35 ms. Deep refinement exceeded both smaller capacities and completed successfully. Two pairs give little evidence for a small difference at that size.
-
-I also reproduced the small case after reinstalling the wheel. The 40 MiB initialization succeeded again and produced the same file. MMG rejected 38 MiB at `MMG3D_Set_meshSize`, even with only eight input vertices.
-
-**Scope.** The probe demonstrates the opportunity on a fresh mesh. Selecting defaults would also require testing larger inputs, repeated resets, metric and level-set buffers, boundary updates after growth, and rejected memory limits.
-
-**Why the bindings stay unchanged.** Passing `mem=40` to a later remesh call changes the budget too late to avoid construction. The [memory setter](https://github.com/MmgTools/mmg/blob/4d8232c8aebfed877935d75d4d4a67e850962422/src/mmg3d/API_functions_3d.c#L2121-L2130) recomputes capacities without reallocating the live arrays. A same-count reset can leave an existing metric buffer sized for the old reserve. Boundary reconstruction can also leave the triangle limit behind the new boundary count. Those risks led me to drop the binding workaround after source review. No MMG source was changed and no upstream request was sent.
-
 ## Checks and limits
 
 - **Field transfer.** Tests cover interleaved inside and outside targets, scalar and vector fields, dtypes, empty inputs and single targets. Nearest now works with coplanar 3D sources and a single source vertex. Linear interpolation still needs a nondegenerate triangulation.
@@ -119,30 +91,25 @@ All 91 saved arrays and scalar results from the 28 public cases matched the orig
 
 The clearest limits are the single linear field (4% slower in this run), small inputs, and heavy refinement. There is no evidence for a general 10× gain in the MMG solver or the UI.
 
-### Test suite
-
-The broad run used the project's CI selection, `pytest --ignore=tests/examples_test.py`, with the FEM extra. Of 1,299 tests, 1,289 passed, three skipped and seven failed initially. The MMG coverage check passed after I linked the pinned headers into the directory the check searches. The remaining six failures reproduced on both the original and updated wheels. All three native MMG executables print help and return 2 for `-h`. Two tests per executable expect 0. I left the executables and their tests unchanged.
-
-After the final batch-size change, I reinstalled the wheel, repeated all 28 numerical comparisons and ran the transfer, validation, PyVista, metric, Hessian, size-map and header-coverage tests. All outputs still matched, 200 tests passed and two skipped. Ruff, formatting, Complexipy and type checks on the changed modules passed. Package-wide `ty` reports the same unresolved SciPy `cKDTree` export on both versions.
-
 ## How to reproduce
 
 I compared mmgpy `2b1a856c` with the four Python changes using the same release extension and MMG 5.8.0 libraries on Linux, Intel Core i7-10750H. The environment used Python 3.14.8, NumPy 2.5.4, SciPy 1.18.1, PyVista 0.49.3 and VTK 9.7.1. Timed runs had exclusive use of the shared compute queue. Each Python result is the median of five warm measurements, with garbage collection enabled. Each single-tensor measurement averaged 100 calls. Input construction, imports and saving results are outside the timer. The original build ran first for the tables. I repeated the remesh calls in reverse order and reran the metric cases after tuning the batch size. Small differences can reflect machine load or frequency changes.
 
-Use a checkout containing the [timing script](scripts/time_runtime.py) with `origin` pointing at `kmarchais/mmgpy`. Install the project in a clean virtual environment with `uv sync --no-editable --extra pyvista --extra scipy` and activate it. The commands below put the original and changed Python files in separate temporary copies of the package. They share the same build of the extension and the same dependencies. Each change can also be measured alone by replacing just its file.
+Use a checkout containing the [timing script](scripts/time_runtime.py) with `origin` pointing at `kmarchais/mmgpy`. Install the project in a clean virtual environment with `uv sync --no-editable --extra pyvista --extra scipy` and activate it. Run the following in Bash from the repository root. Both copies use the same compiled extension and dependencies. The pinned revisions reproduce the timings above, before follow-up fixes for empty sources and mixed-line constraints.
 
 ```bash
+set -euo pipefail
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 site=$(python -c 'import sysconfig; print(sysconfig.get_path("platlib"))')
 run=$(mktemp -d)
 git fetch --no-tags origin refs/pull/462/head refs/pull/463/head refs/pull/464/head refs/pull/465/head
-mkdir "$run/original" "$run/changed"
+mkdir "$run/original"
 cp -R "$site/mmgpy" "$run/original/"
-cp -R "$site/mmgpy" "$run/changed/"
+git archive 2b1a856c:src mmgpy | tar -x -C "$run/original"
+cp -R "$run/original" "$run/changed"
 while read -r revision file
 do
-  git show "2b1a856c:src/mmgpy/$file" > "$run/original/mmgpy/$file" || exit 1
-  git show "$revision:src/mmgpy/$file" > "$run/changed/mmgpy/$file" || exit 1
+  git show "$revision:src/mmgpy/$file" > "$run/changed/mmgpy/$file"
 done <<'REVISIONS'
 0e425a32703a02ca912b9c0bd59aac976e2e7ac9 _transfer.py
 7ed4290b1706495bb828c14bf2b9c1c9faa97923 metrics.py
@@ -153,7 +120,7 @@ PYTHONPATH="$run/original" python benchmarks/scripts/time_runtime.py --save "$ru
 PYTHONPATH="$run/changed" python benchmarks/scripts/time_runtime.py --save "$run/after"
 ```
 
-The script prints the loaded package path. Check those paths before interpreting the numbers. Use `--memory` to trace a separate call per case or `--stress` for a longer Python run at `hmax=0.03`.
+The script prints the loaded package path. Check those paths before interpreting the numbers. Use `--memory` to trace a separate call per case. Compare all 28 saved cases in the same shell.
 
 ```bash
 python - "$run" <<'PY'
@@ -163,7 +130,8 @@ import numpy as np
 
 root = Path(sys.argv[1])
 before = {p.name for p in (root / "before").glob("*.npz")}
-assert before and before == {p.name for p in (root / "after").glob("*.npz")}
+after = {p.name for p in (root / "after").glob("*.npz")}
+assert len(before) == 28 and before == after, (len(before), len(after), before ^ after)
 for name in sorted(before):
     with np.load(root / "before" / name) as a, np.load(root / "after" / name) as b:
         assert set(a.files) == set(b.files), name
@@ -171,15 +139,3 @@ for name in sorted(before):
             np.testing.assert_array_equal(a[key], b[key], strict=True, err_msg=name)
 PY
 ```
-
-For the independent native experiment, use a Linux build that installs the MMG headers and shared libraries. The following runs one pair. Repeat with `0.08` and `0.03` and alternate which variant runs first.
-
-```bash
-g++ -std=c++17 -O3 -I"$site/include" benchmarks/scripts/time_mmg3d_reserve.cpp \
-  -L"$site/mmgpy/lib" -Wl,-rpath,"$site/mmgpy/lib" -lmmg3d -o "$run/reserve"
-"$run/reserve" 0 0.30 "$run/default.meshb"
-"$run/reserve" 40 0.30 "$run/small.meshb"
-cmp "$run/default.meshb" "$run/small.meshb"
-```
-
-The columns give the initial setting in MiB (0 selects the default), maximum edge length, vertex and tetrahedron capacities, minor faults during construction, construction time, remeshing time, combined time in milliseconds, and final vertex and tetrahedron counts.

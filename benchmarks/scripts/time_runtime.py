@@ -25,7 +25,7 @@ from mmgpy import metrics
 Case = tuple[str, Callable[[], object]]
 
 
-def _cube_cases(*, stress: bool) -> Iterator[Case]:
+def _cube_cases() -> Iterator[Case]:
     points = np.array(
         [
             [0, 0, 0],
@@ -45,9 +45,6 @@ def _cube_cases(*, stress: bool) -> Iterator[Case]:
     )
     cube = pv.UnstructuredGrid({pv.CellType.TETRA: cells}, points)
     run = partial(cube.mmg.remesh, verbose=-1, progress=False)
-    if stress:
-        yield "cube_h003", partial(run, hmax=0.03)
-        return
     yield "cube_constructor", partial(mmgpy.MmgMesh3D, points, cells)
     yield "cube_kind", lambda: cube.mmg.kind
     yield "cube_default", run
@@ -187,17 +184,11 @@ def main() -> None:
         action="store_true",
         help="Trace peak allocation on a separate untimed call for each case",
     )
-    parser.add_argument(
-        "--stress", action="store_true", help="Only run deep refinement"
-    )
     args = parser.parse_args()
     if args.save:
         args.save.mkdir(exist_ok=True, parents=True)
     print(f"mmgpy {mmgpy.__file__}, MMG {mmgpy.MMG_VERSION}, NumPy {np.__version__}")
-    groups = [_cube_cases(stress=args.stress)]
-    if not args.stress:
-        groups.extend((_transfer_cases(), _metric_cases(), _polydata_cases()))
-    for group in groups:
+    for group in (_cube_cases(), _transfer_cases(), _metric_cases(), _polydata_cases()):
         for name, run in group:
             result = run()
             if args.save:
