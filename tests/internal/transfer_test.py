@@ -1,9 +1,12 @@
 """Tests for field transfer during remeshing."""
 
+from unittest.mock import Mock, patch
+
 import numpy as np
 import pytest
 from scipy.spatial import Delaunay
 
+from mmgpy import _transfer, interpolate_field, transfer_fields
 from mmgpy._mesh import Mesh
 
 
@@ -315,8 +318,6 @@ class TestInterpolateFieldModule:
 
     def test_interpolate_scalar_inside_tetra(self) -> None:
         """Test interpolation at points inside tetrahedra."""
-        from mmgpy._transfer import interpolate_field
-
         vertices = np.array(
             [
                 [0.0, 0.0, 0.0],
@@ -339,8 +340,6 @@ class TestInterpolateFieldModule:
 
     def test_interpolate_outside_uses_nearest(self) -> None:
         """Test that points outside mesh use nearest-neighbor."""
-        from mmgpy._transfer import interpolate_field
-
         vertices = np.array(
             [
                 [0.0, 0.0, 0.0],
@@ -360,48 +359,116 @@ class TestInterpolateFieldModule:
 
         np.testing.assert_allclose(result, 0.0, atol=1e-14)
 
-    def test_transfer_fields_multiple(self) -> None:
-        """Test transfer_fields with multiple fields."""
-        from mmgpy._transfer import transfer_fields
+    def test_transfer_fields_multiple(self, single_tetrahedron) -> None:
+        """One interior target gives a scalar and a vector without a tree lookup."""
+        vertices, elements = single_tetrahedron
+        target = vertices.mean(axis=0, keepdims=True)
+        fields = {"scalar": np.arange(4.0), "vector": vertices}
+        with patch.object(_transfer, "cKDTree") as build_tree:
+            result = transfer_fields(vertices, elements, target, fields)
 
-        vertices = np.array(
-            [
-                [0.0, 0.0, 0.0],
-                [1.0, 0.0, 0.0],
-                [0.0, 1.0, 0.0],
-                [0.0, 0.0, 1.0],
-            ],
-            dtype=np.float64,
+        build_tree.assert_not_called()
+        np.testing.assert_array_equal(result["scalar"], np.array(1.5), strict=True)
+        np.testing.assert_array_equal(result["vector"], target[0], strict=True)
+
+    def test_linear_shares_search_and_weights(self, square_mesh) -> None:
+        """Interleaved inside and outside targets keep their original order."""
+        vertices, elements = square_mesh
+        target = np.array([[1.2, 0.1], [0.25, 0.5], [-0.1, 1.1], [0.5, 0.25]])
+        fields = {"scalar": np.array([[0, 1, 3, 2]]), "vector": vertices}
+        tri = Delaunay(vertices)
+        search = Mock(wraps=tri, simplices=tri.simplices)
+        tree = Mock(wraps=_transfer.cKDTree(vertices))
+        with (
+            patch.object(_transfer, "Delaunay", return_value=search) as triangulate,
+            patch.object(_transfer, "cKDTree", return_value=tree) as build_tree,
+            patch.object(
+                _transfer,
+                "_compute_barycentric_tri",
+                wraps=_transfer._compute_barycentric_tri,
+            ) as weights,
+        ):
+            result = transfer_fields(vertices, elements, target, fields)
+
+        triangulate.assert_called_once()
+        search.find_simplex.assert_called_once()
+        weights.assert_called_once()
+        build_tree.assert_called_once()
+        tree.query.assert_called_once()
+        np.testing.assert_array_equal(tree.query.call_args.args[0], target[[0, 2]])
+        np.testing.assert_allclose(result["scalar"], [1, 1.25, 2, 1])
+        np.testing.assert_allclose(
+            result["vector"], [[1, 0], [0.25, 0.5], [0, 1], [0.5, 0.25]]
         )
-        elements = np.array([[0, 1, 2, 3]], dtype=np.int32)
 
-        fields = {
-            "f1": np.array([1.0, 2.0, 3.0, 4.0]),
-            "f2": np.array([10.0, 20.0, 30.0, 40.0]),
+    def test_nearest_coplanar(self, square_mesh) -> None:
+        """Nearest needs only one tree query, even on a flat surface in 3D."""
+        xy, elements = square_mesh
+        vertices = np.column_stack((xy, np.zeros(len(xy))))
+        target = np.array([[0.9, 0.8, 0.1], [-1.0, 0.0, 0.0]])
+        fields: dict[str, np.ndarray] = {
+            "id": np.arange(4, dtype=np.int16),
+            "v": vertices.astype(np.float32),
         }
+        tree = Mock(wraps=_transfer.cKDTree(vertices))
+        with patch.object(_transfer, "cKDTree", return_value=tree) as build_tree:
+            result = transfer_fields(
+                vertices, elements, target, fields, method="nearest"
+            )
 
-        target = np.array([[0.25, 0.25, 0.25]], dtype=np.float64)
+        build_tree.assert_called_once()
+        tree.query.assert_called_once()
+        for name, field in fields.items():
+            np.testing.assert_array_equal(result[name], field[[2, 0]], strict=True)
 
-        result = transfer_fields(vertices, elements, target, fields)
+    @pytest.mark.parametrize("method", ["linear", "nearest"])
+    def test_empty_fields(self, method) -> None:
+        """An empty mapping must work even without any source vertices."""
+        points = np.empty((0, 2))
+        elements = np.empty((0, 3), dtype=np.int32)
+        assert transfer_fields(points, elements, points, {}, method=method) == {}
 
-        assert "f1" in result
-        assert "f2" in result
-        r1 = np.atleast_1d(result["f1"])
-        r2 = np.atleast_1d(result["f2"])
-        assert len(r1) == 1
-        assert len(r2) == 1
+    @pytest.mark.parametrize("method", ["linear", "nearest"])
+    @pytest.mark.parametrize("count", [0, 1])
+    def test_single_field_shape_and_dtype(
+        self, single_tetrahedron, method, count
+    ) -> None:
+        """Both entry points squeeze singleton axes and preserve nearest dtypes."""
+        vertices, elements = single_tetrahedron
+        target = vertices[:count]
+        dtype = np.float64 if method == "linear" else np.float32
+        for field in (vertices[:, 0], vertices[:, :1], vertices):
+            values = field.astype(np.float32) + 1
+            expected = values[:count].astype(dtype).squeeze()
+            single = interpolate_field(
+                vertices, elements, target, values, method=method
+            )
+            batch = transfer_fields(
+                vertices, elements, target, {"f": values}, method=method
+            )
+            np.testing.assert_array_equal(single, expected, strict=True)
+            np.testing.assert_array_equal(batch["f"], expected, strict=True)
+
+    def test_nearest_single_vertex(self) -> None:
+        """A single source vertex is enough for nearest interpolation."""
+        vertices = np.array([[1.0, 2.0]])
+        elements = np.empty((0, 3), dtype=np.int32)
+        target = np.array([[0.0, 0.0], [3.0, 4.0]])
+        field = np.array([[1, 2, 3]])
+        result = interpolate_field(vertices, elements, target, field, method="nearest")
+        np.testing.assert_array_equal(result, [[1, 2, 3], [1, 2, 3]])
 
 
 class TestFieldTransferSurface:
     """Tests for field transfer on surface meshes."""
 
     @pytest.mark.skip(
-        reason="Surface mesh transfer requires 2D parameterization",
+        reason="Linear surface mesh transfer requires 2D parameterization",
     )
     def test_transfer_on_surface_mesh(self) -> None:
         """Test field transfer on surface meshes.
 
-        Note: Currently field transfer for surface meshes requires the mesh
+        Note: Linear field transfer for surface meshes requires the mesh
         to have sufficient 3D variation for scipy.spatial.Delaunay to work.
         Pure surface meshes that are nearly planar will fail.
         A future enhancement would use 2D parameterization for surface meshes.

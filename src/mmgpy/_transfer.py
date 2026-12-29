@@ -1,24 +1,7 @@
 """Field transfer utilities for mesh-to-mesh interpolation.
 
-This module provides functions for transferring solution fields (scalars, vectors,
-tensors) from one mesh to another via interpolation. This is essential for adaptive
-simulation workflows where solutions must be preserved across remeshing operations.
-
-Example:
-    >>> from mmgpy import Mesh
-    >>> from mmgpy._transfer import transfer_fields
-    >>>
-    >>> old_mesh = Mesh(old_vertices, old_cells)
-    >>> new_mesh = Mesh(new_vertices, new_cells)
-    >>>
-    >>> # Transfer temperature field
-    >>> new_temperature = transfer_fields(
-    ...     source_vertices=old_mesh.get_vertices(),
-    ...     source_elements=old_mesh.get_tetrahedra(),
-    ...     target_points=new_mesh.get_vertices(),
-    ...     fields={"temperature": temperature_array},
-    ... )
-
+Use ``transfer_fields`` to share a spatial search across scalar, vector and
+tensor fields on the same vertices.
 """
 
 from __future__ import annotations
@@ -30,8 +13,6 @@ import numpy as np
 from mmgpy._scipy import Delaunay, cKDTree
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from numpy.typing import NDArray
 
 _TOLERANCE = 1e-15
@@ -126,24 +107,20 @@ def _compute_barycentric_tri(
     return np.column_stack([b0, b1, b2])
 
 
-def _barycentric_interpolate_inside(
-    target_points: NDArray[np.float64],
-    source_vertices: NDArray[np.float64],
+def _field_columns(
     field: NDArray[np.float64],
-    element_vertex_indices: NDArray[np.int32],
-    bary_fn: Callable[[NDArray[np.float64], NDArray[np.float64]], NDArray[np.float64]],
+    n_vertices: int,
 ) -> NDArray[np.float64]:
-    """Barycentric interpolation for target points known to lie inside the hull.
+    """Put scalar and vector fields in the same layout.
 
     Returns
     -------
     ndarray
-        Interpolated values at *target_points*, shape ``(n_inside, n_components)``.
+        Field values with one row per vertex and one column per component.
 
     """
-    element_vertices = source_vertices[element_vertex_indices]
-    bary = bary_fn(target_points, element_vertices)
-    return np.einsum("ij,ijk->ik", bary, field[element_vertex_indices])
+    field = np.atleast_2d(field)
+    return field.T if field.shape == (1, n_vertices) else field
 
 
 def interpolate_field(
@@ -176,64 +153,16 @@ def interpolate_field(
     -------
     ndarray
         Interpolated field values at target points.
-        Shape matches input field shape with n_target_points replacing
-        n_source_vertices.
-
-    Raises
-    ------
-    RuntimeError
-        If the internal KDTree fails to build when one is required.
+        Singleton dimensions are squeezed.
 
     """
-    field = np.atleast_2d(field)
-    if field.shape[0] == 1 and field.shape[1] == len(source_vertices):
-        field = field.T
-    n_components = field.shape[1]
-
-    delaunay = Delaunay(source_vertices)
-    simplex_indices = delaunay.find_simplex(target_points)
-
-    outside_mask = simplex_indices < 0
-
-    # Build KDTree once if needed (for nearest method or fallback for outside points)
-    tree: cKDTree | None = None
-    if method == "nearest" or np.any(outside_mask):
-        tree = cKDTree(source_vertices)
-
-    if method == "nearest":
-        if tree is None:
-            msg = "KDTree was not built for nearest-neighbor query"
-            raise RuntimeError(msg)
-        _, nearest_idx = tree.query(target_points)
-        return field[nearest_idx].reshape(len(target_points), n_components).squeeze()
-
-    result = np.zeros((len(target_points), n_components), dtype=np.float64)
-
-    inside_indices = np.where(~outside_mask)[0]
-
-    if len(inside_indices) > 0:
-        bary_fn = (
-            _compute_barycentric_tetra
-            if source_elements.shape[1] == _TETRA_VERTICES
-            else _compute_barycentric_tri
-        )
-        result[inside_indices] = _barycentric_interpolate_inside(
-            target_points[inside_indices],
-            source_vertices,
-            field,
-            delaunay.simplices[simplex_indices[inside_indices]],
-            bary_fn,
-        )
-
-    if np.any(outside_mask):
-        if tree is None:
-            msg = "KDTree was not built for outside-point fallback"
-            raise RuntimeError(msg)
-        outside_indices = np.where(outside_mask)[0]
-        _, nearest_idx = tree.query(target_points[outside_indices])
-        result[outside_indices] = field[nearest_idx]
-
-    return result.squeeze()
+    return transfer_fields(
+        source_vertices,
+        source_elements,
+        target_points,
+        {"field": field},
+        method=method,
+    )["field"]
 
 
 def transfer_fields(
@@ -257,12 +186,15 @@ def transfer_fields(
     fields : dict[str, ndarray]
         Dictionary mapping field names to field values at source vertices.
     method : str, default="linear"
-        Interpolation method: "linear" or "nearest".
+        "linear" uses barycentric weights inside the convex hull and nearest
+        vertices outside. "nearest" uses the closest vertex for every target
+        and does not require a triangulation.
 
     Returns
     -------
     dict[str, ndarray]
-        Dictionary mapping field names to interpolated values at target points.
+        Interpolated values with singleton axes squeezed. Linear interpolation
+        returns float64 arrays. Nearest preserves each field's dtype.
 
     Examples
     --------
@@ -278,16 +210,43 @@ def transfer_fields(
     >>> new_temperature = result["temperature"]
 
     """
-    return {
-        name: interpolate_field(
-            source_vertices,
-            source_elements,
-            target_points,
-            field,
-            method=method,
-        )
+    if not fields:
+        return {}
+
+    fields = {
+        name: _field_columns(field, len(source_vertices))
         for name, field in fields.items()
     }
+    if method == "nearest":
+        _, nearest = cKDTree(source_vertices).query(target_points)
+        return {name: field[nearest].squeeze() for name, field in fields.items()}
+
+    delaunay = Delaunay(source_vertices)
+    simplex = delaunay.find_simplex(target_points)
+    inside = np.flatnonzero(simplex >= 0)
+    outside = np.flatnonzero(simplex < 0)
+    result = {
+        name: np.empty((len(target_points), field.shape[1]), dtype=np.float64)
+        for name, field in fields.items()
+    }
+
+    if inside.size:
+        indices = delaunay.simplices[simplex[inside]]
+        bary_fn = (
+            _compute_barycentric_tetra
+            if source_elements.shape[1] == _TETRA_VERTICES
+            else _compute_barycentric_tri
+        )
+        weights = bary_fn(target_points[inside], source_vertices[indices])
+        for name, field in fields.items():
+            result[name][inside] = np.einsum("ij,ijk->ik", weights, field[indices])
+
+    if outside.size:
+        _, nearest = cKDTree(source_vertices).query(target_points[outside])
+        for name, field in fields.items():
+            result[name][outside] = field[nearest]
+
+    return {name: values.squeeze() for name, values in result.items()}
 
 
 __all__ = [
