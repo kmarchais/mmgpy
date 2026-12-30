@@ -44,7 +44,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     from numpy.typing import NDArray
 
@@ -64,6 +64,9 @@ _TENSOR_SIZE_3D = 6
 _ARRAY_NDIM_2D = 2
 # ndim of a single (unbatched) matrix, shape (dim, dim).
 _SINGLE_MATRIX_NDIM = 2
+# Limit the full matrices kept in memory during simultaneous diagonalization.
+# A stack of 2048 3D float64 matrices takes 144 KiB.
+_METRIC_BATCH_SIZE = 2048
 
 
 def create_isotropic_metric(
@@ -234,6 +237,12 @@ def create_anisotropic_metric(
     return matrix_to_tensor(matrices[0] if single_metric else matrices)
 
 
+def _tensor_dim(tensor: NDArray[np.float64], dim: int | None) -> int:
+    if dim is not None:
+        return dim
+    return _DIM_3D if tensor.shape[-1] == _TENSOR_SIZE_3D else _DIM_2D
+
+
 def tensor_to_matrix(
     tensor: NDArray[np.float64],
     dim: int | None = None,
@@ -260,10 +269,7 @@ def tensor_to_matrix(
     if single:
         tensor = tensor.reshape(1, -1)
 
-    n_components = tensor.shape[1]
-    if dim is None:
-        dim = _DIM_3D if n_components == _TENSOR_SIZE_3D else _DIM_2D
-
+    dim = _tensor_dim(tensor, dim)
     n = tensor.shape[0]
     matrix = np.zeros((n, dim, dim), dtype=np.float64)
 
@@ -333,6 +339,23 @@ def matrix_to_tensor(
     return tensor
 
 
+def _metric_batches(tensor: NDArray[np.float64]) -> Iterator[slice]:
+    # Keep a single tensor flat and pass empty batches through the same conversions.
+    if tensor.ndim == 1 or len(tensor) <= _METRIC_BATCH_SIZE:
+        yield slice(0, None)
+        return
+    for start in range(0, len(tensor), _METRIC_BATCH_SIZE):
+        yield slice(start, start + _METRIC_BATCH_SIZE)
+
+
+def _empty_metric_like(
+    tensor: NDArray[np.float64],
+    dim: int | None = None,
+) -> NDArray[np.float64]:
+    width = _TENSOR_SIZE_3D if _tensor_dim(tensor, dim) == _DIM_3D else _TENSOR_SIZE_2D
+    return np.empty((*tensor.shape[:-1], width), dtype=np.float64)
+
+
 def validate_metric_tensor(
     tensor: NDArray[np.float64],
     dim: int | None = None,
@@ -375,28 +398,25 @@ def validate_metric_tensor(
     (False, 'Tensor has non-positive eigenvalues...')
 
     """
-    tensor = np.asarray(tensor, dtype=np.float64)
-    matrix = tensor_to_matrix(tensor, dim)
-
-    single = matrix.ndim == _SINGLE_MATRIX_NDIM
+    tensor = np.asarray(tensor)
+    single = tensor.ndim == 1
     if single:
-        matrix = matrix.reshape(1, *matrix.shape)
+        tensor = tensor[None, :]
 
-    all_valid = True
     messages = []
-
-    for i, m in enumerate(matrix):
-        eigvals = np.linalg.eigvalsh(m)
-
-        if not np.all(eigvals > 0):
-            all_valid = False
-            prefix = f"Tensor {i}: " if not single else ""
+    for rows in _metric_batches(tensor):
+        eigvals = np.linalg.eigvalsh(tensor_to_matrix(tensor[rows], dim))
+        positive = eigvals > 0
+        if positive.all():
+            continue
+        for i in np.flatnonzero(~positive.all(axis=-1)):
+            prefix = "" if single else f"Tensor {rows.start + i}: "
             messages.append(
-                f"{prefix}Has non-positive eigenvalues: {eigvals}. "
+                f"{prefix}Has non-positive eigenvalues: {eigvals[i]}. "
                 "Metric tensors must be positive-definite.",
             )
 
-    if all_valid:
+    if not messages:
         msg = "Valid positive-definite metric tensor"
         if not single:
             msg += "s"
@@ -437,25 +457,14 @@ def compute_metric_eigenpairs(
     array([0.1, 1. , 1. ])
 
     """
-    matrix = tensor_to_matrix(tensor, dim)
-
-    single = matrix.ndim == _SINGLE_MATRIX_NDIM
-    if single:
-        matrix = matrix.reshape(1, *matrix.shape)
-
-    n = matrix.shape[0]
-    actual_dim = matrix.shape[1]
-
-    sizes = np.zeros((n, actual_dim), dtype=np.float64)
-    directions = np.zeros((n, actual_dim, actual_dim), dtype=np.float64)
-
-    for i, m in enumerate(matrix):
-        eigvals, eigvecs = np.linalg.eigh(m)
-        sizes[i] = 1.0 / np.sqrt(eigvals)
-        directions[i] = eigvecs
-
-    if single:
-        return sizes[0], directions[0]
+    tensor = np.asarray(tensor)
+    dim = _tensor_dim(tensor, dim)
+    sizes = np.empty((*tensor.shape[:-1], dim), dtype=np.float64)
+    directions = np.empty((*tensor.shape[:-1], dim, dim), dtype=np.float64)
+    for rows in _metric_batches(tensor):
+        eigvals, eigvecs = np.linalg.eigh(tensor_to_matrix(tensor[rows], dim))
+        sizes[rows] = 1.0 / np.sqrt(eigvals)
+        directions[rows] = eigvecs
     return sizes, directions
 
 
@@ -493,33 +502,26 @@ def intersect_metrics(
         If ``m1`` and ``m2`` do not share the same shape.
 
     """
-    m1 = np.asarray(m1, dtype=np.float64)
-    m2 = np.asarray(m2, dtype=np.float64)
+    m1 = np.asarray(m1)
+    m2 = np.asarray(m2)
 
     if m1.shape != m2.shape:
         msg = f"Metrics must have same shape: {m1.shape} vs {m2.shape}"
         raise ValueError(msg)
 
-    matrix1 = tensor_to_matrix(m1, dim)
-    matrix2 = tensor_to_matrix(m2, dim)
-
-    single = matrix1.ndim == _SINGLE_MATRIX_NDIM
-    if single:
-        matrix1 = matrix1.reshape(1, *matrix1.shape)
-        matrix2 = matrix2.reshape(1, *matrix2.shape)
-
-    intersected = np.zeros_like(matrix1)
-    for i in range(matrix1.shape[0]):
-        intersected[i] = _intersect_metric_pair(matrix1[i], matrix2[i])
-
-    return matrix_to_tensor(intersected if not single else intersected[0])
+    intersected = _empty_metric_like(m1, dim)
+    for rows in _metric_batches(m1):
+        matrix1 = tensor_to_matrix(m1[rows], dim)
+        matrix2 = tensor_to_matrix(m2[rows], dim)
+        intersected[rows] = matrix_to_tensor(_intersect_matrices(matrix1, matrix2))
+    return intersected
 
 
-def _intersect_metric_pair(
+def _intersect_matrices(
     matrix1: NDArray[np.float64],
     matrix2: NDArray[np.float64],
 ) -> NDArray[np.float64]:
-    """Intersect two single positive-definite matrices via simultaneous diagonalization.
+    """Intersect pairs of positive-definite matrices via simultaneous diagonalization.
 
     Returns
     -------
@@ -531,25 +533,22 @@ def _intersect_metric_pair(
 
     # Guard against near-singular metrics (eigenvalues close to zero) using
     # machine epsilon scaled by max eigenvalue for numerical stability.
-    eps = np.finfo(np.float64).eps * np.max(np.abs(eigvals1)) * 100
+    scale = np.max(np.abs(eigvals1), axis=-1, keepdims=True)
+    eps = np.finfo(np.float64).eps * scale * 100
     eigvals1 = np.maximum(eigvals1, eps)
 
-    sqrt_eigvals1 = np.sqrt(eigvals1)
-    sqrt1 = eigvecs1 @ np.diag(sqrt_eigvals1) @ eigvecs1.T
-    inv_sqrt1 = eigvecs1 @ np.diag(1.0 / sqrt_eigvals1) @ eigvecs1.T
+    # Scale eigenvector columns instead of building a stack of diagonal matrices.
+    sqrt_eigvals1 = np.sqrt(eigvals1)[..., None, :]
+    sqrt1 = (eigvecs1 * sqrt_eigvals1) @ eigvecs1.mT
+    inv_sqrt1 = (eigvecs1 * (1.0 / sqrt_eigvals1)) @ eigvecs1.mT
 
     transformed_eigvals, transformed_eigvecs = np.linalg.eigh(
         inv_sqrt1 @ matrix2 @ inv_sqrt1,
     )
     max_eigvals = np.maximum(transformed_eigvals, 1.0)
 
-    return (
-        sqrt1
-        @ transformed_eigvecs
-        @ np.diag(max_eigvals)
-        @ transformed_eigvecs.T
-        @ sqrt1
-    )
+    scaled = (sqrt1 @ transformed_eigvecs) * max_eigvals[..., None, :]
+    return scaled @ transformed_eigvecs.mT @ sqrt1
 
 
 def create_metric_from_hessian(
@@ -592,22 +591,11 @@ def create_metric_from_hessian(
     This function computes the metric that achieves a specified error bound.
 
     """
-    hessian = np.asarray(hessian, dtype=np.float64)
-    hessian_matrix = tensor_to_matrix(hessian)
-
-    single = hessian_matrix.ndim == _SINGLE_MATRIX_NDIM
-    if single:
-        hessian_matrix = hessian_matrix.reshape(1, *hessian_matrix.shape)
-
-    metric_matrix = np.zeros_like(hessian_matrix)
-
-    c = 1.0 / 8.0
-
-    for i in range(hessian_matrix.shape[0]):
-        eigvals, eigvecs = np.linalg.eigh(hessian_matrix[i])
-        abs_eigvals = np.abs(eigvals)
-
-        metric_eigvals = c * abs_eigvals / target_error
+    hessian = np.asarray(hessian)
+    metric = _empty_metric_like(hessian)
+    for rows in _metric_batches(hessian):
+        eigvals, eigvecs = np.linalg.eigh(tensor_to_matrix(hessian[rows]))
+        metric_eigvals = (1.0 / 8.0) * np.abs(eigvals) / target_error
 
         # Floor eigenvalues to avoid singular metrics when Hessian is near-zero.
         # 1e-12 corresponds to element sizes up to ~1e6, sufficient for most meshes.
@@ -623,9 +611,11 @@ def create_metric_from_hessian(
             min_eigval = 1.0 / (hmax * hmax)
             metric_eigvals = np.maximum(metric_eigvals, min_eigval)
 
-        metric_matrix[i] = eigvecs @ np.diag(metric_eigvals) @ eigvecs.T
+        metric[rows] = matrix_to_tensor(
+            (eigvecs * metric_eigvals[..., None, :]) @ eigvecs.mT
+        )
 
-    return matrix_to_tensor(metric_matrix if not single else metric_matrix[0])
+    return metric
 
 
 def compute_hessian(
