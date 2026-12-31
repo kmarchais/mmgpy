@@ -2,6 +2,8 @@
 
 Performance benchmarks for mmgpy using a diagnostic feature isolation matrix.
 
+The [runtime report](runtime-report.md) compares 28 public API workloads and shows how to verify the outputs.
+
 ## Running Benchmarks
 
 ```bash
