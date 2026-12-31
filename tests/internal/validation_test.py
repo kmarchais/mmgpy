@@ -13,6 +13,7 @@ from mmgpy import (
 )
 from mmgpy._mesh import Mesh, _mesh_from_impl
 from mmgpy._mmgpy import MmgMesh2D, MmgMesh3D, MmgMeshS
+from mmgpy._validation import _check_orphan_vertices
 
 
 def create_test_mesh_3d() -> tuple[np.ndarray, np.ndarray]:
@@ -490,6 +491,99 @@ class TestValidationError:
 
 class TestValidationEdgeCases:
     """Tests for validation edge cases."""
+
+    def test_repeated_vertex_counts_each_edge_occurrence(self) -> None:
+        """A collapsed triangle contributes one loop and two copies of edge 0-1."""
+        vertices = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 1], [0, 1, 1]], float)
+        mesh = Mesh(vertices, np.array([[0, 0, 1], [1, 0, 2]], np.int32))
+
+        assert mesh.validate() is False
+        report = mesh.validate(detailed=True)
+        assert isinstance(report, ValidationReport)
+        assert report.quality is not None
+        warning = IssueSeverity.WARNING
+        assert report.issues == (
+            ValidationIssue(
+                warning,
+                "degenerate_elements",
+                "Found 1 degenerate triangles with near-zero area",
+                (0,),
+            ),
+            ValidationIssue(
+                warning,
+                "duplicate_vertices",
+                "Found 1 duplicate vertex pairs within tolerance 1e-10",
+            ),
+            ValidationIssue(
+                warning,
+                "orphan_vertices",
+                "Found 1 orphan vertices not referenced by any element",
+                (3,),
+            ),
+            ValidationIssue(
+                IssueSeverity.ERROR,
+                "non_manifold_edges",
+                "Found 1 non-manifold edges (shared by more than 2 faces)",
+            ),
+            ValidationIssue(
+                warning,
+                "open_boundary",
+                "Found 3 boundary edges (mesh is not watertight)",
+            ),
+            ValidationIssue(
+                warning,
+                "low_quality",
+                "Found 1 elements with quality below 0.10",
+                (0,),
+            ),
+        )
+        with pytest.raises(ValidationError, match="non-manifold") as exc:
+            mesh.validate(strict=True)
+        assert exc.value.report == report
+
+    def test_open_boundary_only_warns_on_surface(self) -> None:
+        """The shared edge occurs with opposite orientations."""
+        vertices, triangles = create_test_mesh_2d()
+        planar = Mesh(vertices, triangles)
+        assert planar.validate(checks={"topology"}, strict=True) is True
+        surface = Mesh(np.column_stack((vertices, np.ones(4))), triangles)
+        assert surface.validate(checks={"topology"}) is True
+        with pytest.raises(ValidationError, match="4 boundary edges") as exc:
+            surface.validate(checks={"topology"}, strict=True)
+        assert exc.value.report.quality is None
+        assert exc.value.report.is_valid
+
+    def test_2d_counts_distinct_non_manifold_edges(self) -> None:
+        """Count each of the three edges once even when it occurs four times."""
+        vertices, _ = create_test_mesh_2d()
+        triangles = np.array([[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 1, 2]], np.int32)
+        mesh = Mesh(vertices[:3], triangles)
+        report = mesh.validate(checks={"topology"}, detailed=True)
+        assert isinstance(report, ValidationReport)
+        assert report.issues == (
+            ValidationIssue(
+                IssueSeverity.ERROR,
+                "non_manifold_edges",
+                "Found 3 non-manifold edges (shared by more than 2 faces)",
+            ),
+        )
+
+    def test_orphan_ids_ignore_invalid_indices_and_stop_at_100(self) -> None:
+        """Negative indices must not mark vertices from the end of the array."""
+        vertices = np.zeros((105, 3))
+        elements = np.array([[0, 2, -104, 105]], np.int32)
+        issues: list[ValidationIssue] = []
+        _check_orphan_vertices(vertices, elements[:0], issues)
+        assert not issues
+        _check_orphan_vertices(vertices, elements, issues)
+        assert issues == [
+            ValidationIssue(
+                IssueSeverity.WARNING,
+                "orphan_vertices",
+                "Found 103 orphan vertices not referenced by any element",
+                (1, *range(3, 102)),
+            ),
+        ]
 
     def test_single_element_mesh(self) -> None:
         """Test validation of minimal (single element) mesh."""

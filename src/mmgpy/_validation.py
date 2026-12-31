@@ -228,13 +228,11 @@ def _compute_quality_stats(qualities: NDArray[np.float64]) -> QualityStats:
 
 
 def _check_geometry_3d(
-    mesh: MmgMesh3D,
+    vertices: NDArray[np.float64],
+    elements: NDArray[np.int32],
     issues: list[ValidationIssue],
 ) -> None:
     """Check 3D mesh geometry (positive volumes, valid areas)."""
-    vertices = mesh.get_vertices()
-    elements = mesh.get_tetrahedra()
-
     if len(elements) == 0:
         return
 
@@ -279,26 +277,35 @@ def _check_geometry_3d(
         )
 
 
+def _triangle_edges(
+    vertices: NDArray[np.float64],
+    triangles: NDArray[np.int32],
+) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """Gather each corner in a contiguous block and reuse the copies.
+
+    Returns
+    -------
+    tuple of ndarray
+        The two edge vectors from each triangle's first corner.
+
+    """
+    origin, first, second = vertices.take(triangles.T, axis=0)
+    first -= origin
+    second -= origin
+    return first, second
+
+
 def _check_geometry_2d(
-    mesh: MmgMesh2D,
+    vertices: NDArray[np.float64],
+    triangles: NDArray[np.int32],
     issues: list[ValidationIssue],
 ) -> None:
     """Check 2D mesh geometry (positive areas)."""
-    vertices = mesh.get_vertices()
-    triangles = mesh.get_triangles()
-
     if len(triangles) == 0:
         return
 
-    # Vectorized area computation for all triangles
-    # Get vertices for each triangle: shape (n_elements, 3, 2)
-    tri_verts = vertices[triangles]
-    v0, v1, v2 = tri_verts[:, 0], tri_verts[:, 1], tri_verts[:, 2]
-
-    # Compute signed area using cross product (2D)
-    cross_z = (v1[:, 0] - v0[:, 0]) * (v2[:, 1] - v0[:, 1]) - (v2[:, 0] - v0[:, 0]) * (
-        v1[:, 1] - v0[:, 1]
-    )
+    first, second = _triangle_edges(vertices, triangles)
+    cross_z = first[:, 0] * second[:, 1] - second[:, 0] * first[:, 1]
     areas = 0.5 * cross_z
 
     # Find inverted and degenerate elements
@@ -332,26 +339,23 @@ def _check_geometry_2d(
 
 
 def _check_geometry_surface(
-    mesh: MmgMeshS,
+    vertices: NDArray[np.float64],
+    triangles: NDArray[np.int32],
     issues: list[ValidationIssue],
 ) -> None:
     """Check surface mesh geometry (positive areas)."""
-    vertices = mesh.get_vertices()
-    triangles = mesh.get_triangles()
-
     if len(triangles) == 0:
         return
 
-    # Vectorized area computation for all triangles
-    # Get vertices for each triangle: shape (n_elements, 3, 3)
-    tri_verts = vertices[triangles]
-    v0, v1, v2 = tri_verts[:, 0], tri_verts[:, 1], tri_verts[:, 2]
-
-    # Compute area using cross product (3D)
-    edge1 = v1 - v0
-    edge2 = v2 - v0
-    cross = np.cross(edge1, edge2)
-    areas = 0.5 * np.linalg.norm(cross, axis=1)
+    # Compute the cross product component-wise to avoid stacking and reducing
+    # two more (n_triangles, 3) arrays for the norm.
+    first, second = _triangle_edges(vertices, triangles)
+    ax, ay, az = first.T
+    bx, by, bz = second.T
+    x = ay * bz - az * by
+    y = az * bx - ax * bz
+    z = ax * by - ay * bx
+    areas = 0.5 * np.sqrt(x * x + y * y + z * z)
 
     # Find degenerate elements
     degenerate_mask = areas < _GEOMETRY_TOLERANCE
@@ -370,42 +374,37 @@ def _check_geometry_surface(
 
 
 def _check_topology_surface(
-    mesh: MmgMeshS | MmgMesh2D,
+    triangles: NDArray[np.int32],
     issues: list[ValidationIssue],
     mesh_type: str,
 ) -> None:
     """Check surface/2D mesh topology (manifold edges, watertight)."""
-    triangles = mesh.get_triangles()
-
     if len(triangles) == 0:
         return
 
-    # Build edge-to-face mapping
-    edge_faces: dict[tuple[int, int], list[int]] = {}
-    for face_idx, tri in enumerate(triangles):
-        for j in range(3):
-            v1, v2 = int(tri[j]), int(tri[(j + 1) % 3])
-            edge = (min(v1, v2), max(v1, v2))
-            if edge not in edge_faces:
-                edge_faces[edge] = []
-            edge_faces[edge].append(face_idx)
+    # Each sorted pair of int32 indices is one uint64 key. Keep all three
+    # occurrences even when a collapsed triangle traverses an edge twice.
+    edges = np.empty((3, len(triangles), 2), dtype=np.int32)
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        np.minimum(triangles[:, i], triangles[:, j], out=edges[i, :, 0])
+        np.maximum(triangles[:, i], triangles[:, j], out=edges[i, :, 1])
+    keys = edges.view(np.uint64).ravel()
+    keys.sort()
 
-    # Check for non-manifold edges (shared by >2 faces)
-    non_manifold_edges = []
-    boundary_edges = []
-
-    for edge, faces in edge_faces.items():
-        if len(faces) > _MAX_FACES_PER_MANIFOLD_EDGE:
-            non_manifold_edges.append(edge)
-        elif len(faces) == 1:
-            boundary_edges.append(edge)
+    # Run lengths give incidence counts without copying or returning the keys.
+    starts = np.empty(len(keys) + 1, dtype=bool)
+    starts[0] = starts[-1] = True
+    np.not_equal(keys[1:], keys[:-1], out=starts[1:-1])
+    counts = np.diff(np.flatnonzero(starts))
+    non_manifold_edges = np.count_nonzero(counts > _MAX_FACES_PER_MANIFOLD_EDGE)
+    boundary_edges = np.count_nonzero(counts == 1)
 
     if non_manifold_edges:
         issues.append(
             ValidationIssue(
                 severity=IssueSeverity.ERROR,
                 check_name="non_manifold_edges",
-                message=f"Found {len(non_manifold_edges)} non-manifold edges "
+                message=f"Found {non_manifold_edges} non-manifold edges "
                 f"(shared by more than 2 faces)",
                 element_ids=(),
             ),
@@ -416,7 +415,7 @@ def _check_topology_surface(
             ValidationIssue(
                 severity=IssueSeverity.WARNING,
                 check_name="open_boundary",
-                message=f"Found {len(boundary_edges)} boundary edges "
+                message=f"Found {boundary_edges} boundary edges "
                 f"(mesh is not watertight)",
                 element_ids=(),
             ),
@@ -432,18 +431,22 @@ def _check_orphan_vertices(
     if len(vertices) == 0 or len(elements) == 0:
         return
 
-    used_vertices = set(elements.flatten())
-    all_vertices = set(range(len(vertices)))
-    orphan_vertices = all_vertices - used_vertices
+    # Ignore out-of-range references, including negative indices that would
+    # otherwise wrap around to a valid vertex.
+    if np.min(elements) < 0 or np.max(elements) >= len(vertices):
+        elements = elements[(elements >= 0) & (elements < len(vertices))]
+    unused = np.ones(len(vertices), dtype=bool)
+    unused[elements] = False
+    orphan_count = np.count_nonzero(unused)
 
-    if orphan_vertices:
+    if orphan_count:
         issues.append(
             ValidationIssue(
                 severity=IssueSeverity.WARNING,
                 check_name="orphan_vertices",
-                message=f"Found {len(orphan_vertices)} orphan vertices "
+                message=f"Found {orphan_count} orphan vertices "
                 f"not referenced by any element",
-                element_ids=tuple(sorted(orphan_vertices)[:100]),
+                element_ids=tuple(np.flatnonzero(unused)[:100].tolist()),
             ),
         )
 
@@ -537,7 +540,7 @@ def validate_mesh_3d(
     elements = mesh.get_tetrahedra()
 
     if check_geometry:
-        _check_geometry_3d(mesh, issues)
+        _check_geometry_3d(vertices, elements, issues)
         _check_duplicate_vertices(vertices, issues)
 
     if check_topology:
@@ -594,12 +597,12 @@ def validate_mesh_2d(
     triangles = mesh.get_triangles()
 
     if check_geometry:
-        _check_geometry_2d(mesh, issues)
+        _check_geometry_2d(vertices, triangles, issues)
         _check_duplicate_vertices(vertices, issues)
 
     if check_topology:
         _check_orphan_vertices(vertices, triangles, issues)
-        _check_topology_surface(mesh, issues, "2d")
+        _check_topology_surface(triangles, issues, "2d")
 
     if check_quality and len(triangles) > 0:
         qualities = mesh.get_element_qualities()
@@ -652,12 +655,12 @@ def validate_mesh_surface(
     triangles = mesh.get_triangles()
 
     if check_geometry:
-        _check_geometry_surface(mesh, issues)
+        _check_geometry_surface(vertices, triangles, issues)
         _check_duplicate_vertices(vertices, issues)
 
     if check_topology:
         _check_orphan_vertices(vertices, triangles, issues)
-        _check_topology_surface(mesh, issues, "surface")
+        _check_topology_surface(triangles, issues, "surface")
 
     if check_quality and len(triangles) > 0:
         qualities = mesh.get_element_qualities()
