@@ -212,6 +212,67 @@ class TestValidateMetricTensor:
         is_valid, _msg = metrics.validate_metric_tensor(tensors)
         assert is_valid
 
+    def test_invalid_messages(self) -> None:
+        """Report every invalid row in input order, including across batches."""
+        tensors = metrics.create_isotropic_metric(1.0, 10_000, dim=2)
+        tensors[1, 0] = -1
+        tensors[-1, 0] = 0
+        negative = (
+            "Has non-positive eigenvalues: [-1.  1.]. "
+            "Metric tensors must be positive-definite."
+        )
+        zero = (
+            "Has non-positive eigenvalues: [0. 1.]. "
+            "Metric tensors must be positive-definite."
+        )
+        for value, expected in (
+            (tensors[1], negative),
+            (tensors[1:2], f"Tensor 0: {negative}"),
+            (tensors, f"Tensor 1: {negative}; Tensor 9999: {zero}"),
+        ):
+            result = metrics.validate_metric_tensor(value, raise_on_invalid=False)
+            assert result == (False, expected)
+            with pytest.raises(ValueError, match="non-positive") as exc:
+                metrics.validate_metric_tensor(value)
+            assert str(exc.value) == expected
+
+
+@pytest.mark.parametrize("dim", [2, 3])
+@pytest.mark.parametrize("shape", [(), (0,), (1,), (10_000,)])
+def test_rotated_metrics(dim: int, shape: tuple[int, ...]) -> None:
+    """Check single tensors and stacks against known spectra in rotated bases."""
+    rng = np.random.default_rng(42)
+    rotations, _ = np.linalg.qr(rng.standard_normal((2, *shape, dim, dim)))
+    values = np.arange(1.0, dim + 1)
+    basis = rotations[0] @ np.diag(np.sqrt(values)) @ rotations[1]
+    matrix = basis @ basis.mT
+    tensor = metrics.matrix_to_tensor(matrix)
+    message = "Valid positive-definite metric tensor" + ("s" if shape else "")
+    assert metrics.validate_metric_tensor(tensor, dim) == (True, message)
+    sizes, directions = metrics.compute_metric_eigenpairs(tensor, dim)
+    expected_sizes = np.broadcast_to(1 / np.sqrt(values), (*shape, dim))
+    npt.assert_allclose(sizes, expected_sizes, strict=True)
+    # Eigenvector signs are arbitrary. Check the reconstructed matrix instead.
+    npt.assert_allclose(
+        directions @ np.diag(values) @ directions.mT, matrix, atol=1e-12
+    )
+
+    # In this non-orthogonal basis the first metric is the identity. The
+    # intersection keeps the larger of the two eigenvalues along each axis.
+    relative = np.geomspace(0.25, 4, dim)
+    other = metrics.matrix_to_tensor(basis @ np.diag(relative) @ basis.mT)
+    expected = basis @ np.diag(np.maximum(1, relative)) @ basis.mT
+    result = metrics.intersect_metrics(tensor, other, dim)
+    npt.assert_allclose(result, metrics.matrix_to_tensor(expected), atol=1e-12)
+
+    curvature = np.array([-8.0, 0.0, 2.0])[:dim]
+    hessian = rotations[0] @ np.diag(curvature) @ rotations[0].mT
+    metric = metrics.create_metric_from_hessian(
+        metrics.matrix_to_tensor(hessian), target_error=0.125, hmin=0.5, hmax=1.0
+    )
+    expected = rotations[0] @ np.diag(np.clip(abs(curvature), 1, 4)) @ rotations[0].mT
+    npt.assert_allclose(metric, metrics.matrix_to_tensor(expected), atol=1e-12)
+
 
 class TestComputeMetricEigenpairs:
     """Tests for compute_metric_eigenpairs function."""
@@ -268,6 +329,17 @@ class TestIntersectMetrics:
         with pytest.raises(ValueError, match="same shape"):
             metrics.intersect_metrics(m1, m2)
 
+    @pytest.mark.parametrize("dim", [2, 3])
+    def test_near_singular_floor_is_per_tensor(self, dim: int) -> None:
+        """A large neighboring metric must not change a small tensor's floor."""
+        scales = np.array([1e-12, 1.0, 1e12])
+        tensors = metrics.matrix_to_tensor(scales[:, None, None] * np.eye(dim))
+        tensors[:, 0] = scales * 1e-18
+        expected = tensors.copy()
+        expected[:, 0] = 100 * np.finfo(np.float64).eps * scales
+        result = metrics.intersect_metrics(tensors, tensors * 0.5)
+        npt.assert_allclose(result, expected, rtol=1e-13, atol=0)
+
 
 class TestCreateMetricFromHessian:
     """Tests for create_metric_from_hessian function."""
@@ -280,6 +352,9 @@ class TestCreateMetricFromHessian:
         # Should produce minimum metric (bounded by hmax)
         is_valid, _ = metrics.validate_metric_tensor(metric)
         assert is_valid
+
+        unbounded = metrics.create_metric_from_hessian(hessian)
+        npt.assert_array_equal(unbounded, [1e-12, 0.0, 0.0, 1e-12, 0.0, 1e-12])
 
     def test_high_curvature_produces_refinement(self) -> None:
         """Test that high curvature in one direction produces refinement."""
