@@ -29,6 +29,7 @@ import numpy as np
 import pyvista as pv
 
 from mmgpy._mesh import _ALL_CHECKS, _reject_unreliable_solb_multisol
+from mmgpy._pyvista import _extract_lines_from_polydata, _polydata_edge_mask
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
@@ -178,16 +179,11 @@ def _generate_from_line_polydata(
 
     """
     from mmgpy._generate import generate  # ruff: ignore[import-outside-top-level]
-    from mmgpy._pyvista import (  # ruff: ignore[import-outside-top-level]
-        _extract_lines_from_polydata,
-        _refs_for_polydata_lines,
-    )
 
-    edges = _extract_lines_from_polydata(dataset)
+    edges, refs = _extract_lines_from_polydata(dataset)
     if edges is None:
         msg = "PolyData has line cells but no extractable LINE pairs"
         raise ValueError(msg)
-    refs = _refs_for_polydata_lines(dataset, len(edges))
     points = np.asarray(dataset.points, dtype=np.float64)
     z_span = float(np.ptp(points[:, 2]))
     xy_span = float(np.ptp(points[:, :2]))
@@ -365,6 +361,10 @@ def _per_type_indices_marked(
         if length <= 0:
             return np.array([], dtype=np.int32)
         section_mask = mask[start : start + length]
+        if cell_type == pv.CellType.LINE:
+            edges = _polydata_edge_mask(dataset)
+            if edges is not None:
+                section_mask = section_mask[edges]
         return np.where(section_mask)[0].astype(np.int32, copy=False)
 
     types = np.asarray(dataset.celltypes)
