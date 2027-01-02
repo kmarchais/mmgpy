@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798912386920,
+  "lastUpdate": 1798913685711,
   "repoUrl": "https://github.com/kmarchais/mmgpy",
   "entries": {
     "Benchmark": [
@@ -38016,6 +38016,156 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 0.00012890596003085713",
             "extra": "mean: 45.313627304361276 msec\nrounds: 23"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b67791f168073356f1d2e503e7be2686d71667c6",
+          "message": "chore(deps): bump the actions-third-party group across 1 directory with 3 updates (#468)\n\nBumps the actions-third-party group with 3 updates in the / directory: [awalsh128/cache-apt-pkgs-action](https://github.com/awalsh128/cache-apt-pkgs-action), [astral-sh/setup-uv](https://github.com/astral-sh/setup-uv) and [codecov/codecov-action](https://github.com/codecov/codecov-action).\n\n\nUpdates `awalsh128/cache-apt-pkgs-action` from 2.0.4 to 2.1.0\n- [Release notes](https://github.com/awalsh128/cache-apt-pkgs-action/releases)\n- [Changelog](https://github.com/awalsh128/cache-apt-pkgs-action/blob/staging-2/release.config.ts)\n- [Commits](https://github.com/awalsh128/cache-apt-pkgs-action/compare/9b0ebd2696a96af6cadc7d8863f1facc97353a82...e2386ded6683564b40299d8b8e2ecd74275cd899)\n\nUpdates `astral-sh/setup-uv` from 10.3.2 to 10.4.2\n- [Release notes](https://github.com/astral-sh/setup-uv/releases)\n- [Commits](https://github.com/astral-sh/setup-uv/compare/07a047e608db84b3d8c06cd9a7c7dcc9c355c18e...36300bab3f61b84e19f32b6bd26b7897f3c7e951)\n\nUpdates `codecov/codecov-action` from 7.1.1 to 7.2.0\n- [Release notes](https://github.com/codecov/codecov-action/releases)\n- [Changelog](https://github.com/codecov/codecov-action/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/codecov/codecov-action/compare/303a32d7a59b442fa8d48b6a1cc6825c09c847a5...84b928902c8a96b3233d9019a0c1384c2a593d32)\n\n---\nupdated-dependencies:\n- dependency-name: awalsh128/cache-apt-pkgs-action\n  dependency-version: 2.1.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n  dependency-group: actions-third-party\n- dependency-name: astral-sh/setup-uv\n  dependency-version: 10.4.2\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n  dependency-group: actions-third-party\n- dependency-name: codecov/codecov-action\n  dependency-version: 7.2.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n  dependency-group: actions-third-party\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Kevin Marchais <kevinmarchais@gmail.com>",
+          "timestamp": "2027-01-02T18:05:37Z",
+          "tree_id": "403cfa365cc7ba392ab48f8320ffb39d4d35361b",
+          "url": "https://github.com/kmarchais/mmgpy/commit/b67791f168073356f1d2e503e7be2686d71667c6"
+        },
+        "date": 1798913683883,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_construction_3d",
+            "value": 6.024294430333324,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0025235082773037293",
+            "extra": "mean: 165.99454285714086 msec\nrounds: 7"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_io_roundtrip_3d",
+            "value": 5.250830161499346,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0033673928519122264",
+            "extra": "mean: 190.44607600000063 msec\nrounds: 6"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_pyvista_roundtrip_3d",
+            "value": 6.019749147541854,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0018488648773253554",
+            "extra": "mean: 166.119878999999 msec\nrounds: 7"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_quality_3d",
+            "value": 4134.4381155091,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000016783405792419014",
+            "extra": "mean: 241.87083518043266 usec\nrounds: 4241"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_validate_3d",
+            "value": 105.65599181527028,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000631066098676677",
+            "extra": "mean: 9.464678555556105 msec\nrounds: 108"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_metric_field_set_get",
+            "value": 8060.0242641661935,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000008667223411861168",
+            "extra": "mean: 124.06910540528624 usec\nrounds: 16650"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh3D::test_3d_adaptive_hmin_hmax_hausd",
+            "value": 0.12118726222032244,
+            "unit": "iter/sec",
+            "range": "stddev: 0.12677527061762833",
+            "extra": "mean: 8.251692312199998 sec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh3D::test_3d_metric_hgrad",
+            "value": 0.10250840914613356,
+            "unit": "iter/sec",
+            "range": "stddev: 0.09763481895243523",
+            "extra": "mean: 9.755297231999998 sec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh3D::test_3d_optimize",
+            "value": 0.38457075059451107,
+            "unit": "iter/sec",
+            "range": "stddev: 0.01243356500837306",
+            "extra": "mean: 2.600301761000003 sec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh2D::test_2d_adaptive_hmax_hgrad_angle",
+            "value": 5.6255730947109575,
+            "unit": "iter/sec",
+            "range": "stddev: 0.001548201607620926",
+            "extra": "mean: 177.75966700000367 msec\nrounds: 6"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh2D::test_2d_metric_hmin_hausd",
+            "value": 5.60466181720919,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0015946521981454853",
+            "extra": "mean: 178.4228973333389 msec\nrounds: 6"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh2D::test_2d_uniform_angle",
+            "value": 5.626752153036907,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0009546728652381398",
+            "extra": "mean: 177.7224183333317 msec\nrounds: 6"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemeshSurface::test_surface_adaptive_hmin_hgrad",
+            "value": 4.463973865854367,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0018383988383667883",
+            "extra": "mean: 224.01564839999537 msec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemeshSurface::test_surface_metric_hmax_hausd_angle",
+            "value": 2.1031609763272043,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0003922332544191138",
+            "extra": "mean: 475.4747788000145 msec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemeshSurface::test_surface_optimize",
+            "value": 2.1357532376611252,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0013361263617124002",
+            "extra": "mean: 468.2188852000081 msec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemeshSurface::test_surface_uniform",
+            "value": 2.7340107494566555,
+            "unit": "iter/sec",
+            "range": "stddev: 0.004036314679955176",
+            "extra": "mean: 365.76300959999344 msec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_validation.py::TestDuplicateVertexDetectionBenchmarks::test_duplicate_detection_10k",
+            "value": 182.38298226576617,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000052475225773673535",
+            "extra": "mean: 5.482967695652726 msec\nrounds: 184"
+          },
+          {
+            "name": "benchmarks/bench_validation.py::TestDuplicateVertexDetectionBenchmarks::test_duplicate_detection_100k",
+            "value": 15.062169060436267,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0032073194747661306",
+            "extra": "mean: 66.39150018749262 msec\nrounds: 16"
           }
         ]
       }
