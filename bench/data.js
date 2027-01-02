@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798868441993,
+  "lastUpdate": 1798912386920,
   "repoUrl": "https://github.com/kmarchais/mmgpy",
   "entries": {
     "Benchmark": [
@@ -37866,6 +37866,156 @@ window.BENCHMARK_DATA = {
             "unit": "iter/sec",
             "range": "stddev: 0.0015957095305379717",
             "extra": "mean: 54.532932578952476 msec\nrounds: 19"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c081e8175b1ec04f08da25e15f86fa78478f061d",
+          "message": "chore(deps): bump the python-deps group across 1 directory with 6 updates (#460)\n\nBumps the python-deps group with 6 updates in the / directory:\n\n| Package | From | To |\n| --- | --- | --- |\n| [fedoo](https://github.com/3MAH/fedoo) | `1.1.0` | `1.3.0` |\n| [scikit-build-core](https://github.com/scikit-build/scikit-build-core) | `1.1.2` | `1.2.1` |\n| [imageio](https://github.com/imageio/imageio) | `2.38.2` | `2.39.0` |\n| [ty](https://github.com/astral-sh/ty) | `1.3.0` | `1.5.0` |\n| [prek](https://github.com/j178/prek) | `0.6.1` | `0.6.2` |\n| [zensical](https://github.com/zensical/zensical) | `0.0.73` | `0.1.8` |\n\n\n\nUpdates `fedoo` from 1.1.0 to 1.3.0\n- [Release notes](https://github.com/3MAH/fedoo/releases)\n- [Changelog](https://github.com/3MAH/fedoo/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/3MAH/fedoo/compare/v1.1.0...v1.3.0)\n\nUpdates `scikit-build-core` from 1.1.2 to 1.2.1\n- [Release notes](https://github.com/scikit-build/scikit-build-core/releases)\n- [Commits](https://github.com/scikit-build/scikit-build-core/compare/v1.1.2...v1.2.1)\n\nUpdates `imageio` from 2.38.2 to 2.39.0\n- [Release notes](https://github.com/imageio/imageio/releases)\n- [Changelog](https://github.com/imageio/imageio/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/imageio/imageio/compare/v2.38.2...v2.39.0)\n\nUpdates `ty` from 1.3.0 to 1.5.0\n- [Release notes](https://github.com/astral-sh/ty/releases)\n- [Changelog](https://github.com/astral-sh/ty/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/astral-sh/ty/compare/1.3.0...1.5.0)\n\nUpdates `prek` from 0.6.1 to 0.6.2\n- [Release notes](https://github.com/j178/prek/releases)\n- [Changelog](https://github.com/j178/prek/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/j178/prek/compare/v0.6.1...v0.6.2)\n\nUpdates `zensical` from 0.0.73 to 0.1.8\n- [Release notes](https://github.com/zensical/zensical/releases)\n- [Commits](https://github.com/zensical/zensical/compare/v0.0.73...v0.1.8)\n\n---\nupdated-dependencies:\n- dependency-name: fedoo\n  dependency-version: 1.3.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n  dependency-group: python-deps\n- dependency-name: imageio\n  dependency-version: 2.39.0\n  dependency-type: direct:development\n  update-type: version-update:semver-minor\n  dependency-group: python-deps\n- dependency-name: prek\n  dependency-version: 0.6.2\n  dependency-type: direct:development\n  update-type: version-update:semver-patch\n  dependency-group: python-deps\n- dependency-name: scikit-build-core\n  dependency-version: 1.2.1\n  dependency-type: direct:development\n  update-type: version-update:semver-minor\n  dependency-group: python-deps\n- dependency-name: ty\n  dependency-version: 1.5.0\n  dependency-type: direct:development\n  update-type: version-update:semver-minor\n  dependency-group: python-deps\n- dependency-name: zensical\n  dependency-version: 0.1.7\n  dependency-type: direct:development\n  update-type: version-update:semver-minor\n  dependency-group: python-deps\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2027-01-02T18:34:57+01:00",
+          "tree_id": "fd931d69b969eb783a1b9bbf6b71f4b4257f8997",
+          "url": "https://github.com/kmarchais/mmgpy/commit/c081e8175b1ec04f08da25e15f86fa78478f061d"
+        },
+        "date": 1798912384427,
+        "tool": "pytest",
+        "benches": [
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_construction_3d",
+            "value": 8.755705987793531,
+            "unit": "iter/sec",
+            "range": "stddev: 0.001006646815868173",
+            "extra": "mean: 114.21123566667448 msec\nrounds: 9"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_io_roundtrip_3d",
+            "value": 7.9660245935478615,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0006325774508952249",
+            "extra": "mean: 125.53312988889806 msec\nrounds: 9"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_pyvista_roundtrip_3d",
+            "value": 9.098743986269426,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0003854007720309057",
+            "extra": "mean: 109.90527939999879 msec\nrounds: 10"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_quality_3d",
+            "value": 7199.848832126366,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000006299246863649122",
+            "extra": "mean: 138.89180499705927 usec\nrounds: 7564"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_validate_3d",
+            "value": 153.0165159524385,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0002993814879892205",
+            "extra": "mean: 6.535242249998856 msec\nrounds: 156"
+          },
+          {
+            "name": "benchmarks/bench_operations.py::TestOperations::test_metric_field_set_get",
+            "value": 3595.52309620257,
+            "unit": "iter/sec",
+            "range": "stddev: 0.000010518869281861777",
+            "extra": "mean: 278.1236480044184 usec\nrounds: 18790"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh3D::test_3d_adaptive_hmin_hmax_hausd",
+            "value": 0.12742240409839586,
+            "unit": "iter/sec",
+            "range": "stddev: 0.1168699075593272",
+            "extra": "mean: 7.8479134582000025 sec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh3D::test_3d_metric_hgrad",
+            "value": 0.12423667009560753,
+            "unit": "iter/sec",
+            "range": "stddev: 0.12752102515998776",
+            "extra": "mean: 8.04915327519999 sec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh3D::test_3d_optimize",
+            "value": 0.23617454832233853,
+            "unit": "iter/sec",
+            "range": "stddev: 0.07418388283475791",
+            "extra": "mean: 4.234156504600014 sec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh2D::test_2d_adaptive_hmax_hgrad_angle",
+            "value": 7.458816318184933,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0007184354106808816",
+            "extra": "mean: 134.06953024998813 msec\nrounds: 8"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh2D::test_2d_metric_hmin_hausd",
+            "value": 7.429625675473926,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0010375478581180926",
+            "extra": "mean: 134.59628299997917 msec\nrounds: 8"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemesh2D::test_2d_uniform_angle",
+            "value": 7.4284129508108325,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00034161875881159686",
+            "extra": "mean: 134.6182564999765 msec\nrounds: 8"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemeshSurface::test_surface_adaptive_hmin_hgrad",
+            "value": 5.807479414990282,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0027431849143921415",
+            "extra": "mean: 172.19174249999014 msec\nrounds: 6"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemeshSurface::test_surface_metric_hmax_hausd_angle",
+            "value": 2.9168873488837073,
+            "unit": "iter/sec",
+            "range": "stddev: 0.002535470658709031",
+            "extra": "mean: 342.8312033999873 msec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemeshSurface::test_surface_optimize",
+            "value": 3.2286906472169457,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0024580660799609047",
+            "extra": "mean: 309.7230764000187 msec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_remesh.py::TestRemeshSurface::test_surface_uniform",
+            "value": 3.8676872424791355,
+            "unit": "iter/sec",
+            "range": "stddev: 0.002503648010265161",
+            "extra": "mean: 258.5524467999676 msec\nrounds: 5"
+          },
+          {
+            "name": "benchmarks/bench_validation.py::TestDuplicateVertexDetectionBenchmarks::test_duplicate_detection_10k",
+            "value": 263.3905233965898,
+            "unit": "iter/sec",
+            "range": "stddev: 0.0000370743276772772",
+            "extra": "mean: 3.7966438089888674 msec\nrounds: 267"
+          },
+          {
+            "name": "benchmarks/bench_validation.py::TestDuplicateVertexDetectionBenchmarks::test_duplicate_detection_100k",
+            "value": 22.0684164894421,
+            "unit": "iter/sec",
+            "range": "stddev: 0.00012890596003085713",
+            "extra": "mean: 45.313627304361276 msec\nrounds: 23"
           }
         ]
       }
